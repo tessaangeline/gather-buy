@@ -1,0 +1,521 @@
+
+import { useEffect, useState, type FormEvent } from "react";
+import axios from "axios";
+import { toast } from "sonner";
+
+import DashboardLayout from "../../components/layout/DashboardLayout";
+import {
+  getSuppliers,
+  createSupplier,
+  updateSupplierStatus,
+  updateUser,
+  deleteUser,
+  type Supplier,
+} from "./userService";
+
+import "./SuppliersPage.css";
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (axios.isAxiosError(error)) {
+    const detail = error.response?.data?.detail;
+
+    if (typeof detail === "string") {
+      return detail;
+    }
+
+    if (Array.isArray(detail)) {
+      return (
+        detail
+          .map((item: { msg?: string }) => item.msg)
+          .filter(Boolean)
+          .join(", ") || fallback
+      );
+    }
+
+    if (typeof error.response?.data?.message === "string") {
+      return error.response.data.message;
+    }
+
+    if (!error.response) {
+      return "Unable to connect to the server. Please check your connection.";
+    }
+  }
+
+  return fallback;
+}
+
+function SuppliersPage() {
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [showForm, setShowForm] = useState(false);
+
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  const [submitting, setSubmitting] = useState(false);
+
+  const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
+  const [editFullName, setEditFullName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editSubmitting, setEditSubmitting] = useState(false);
+
+  const [updatingStatusId, setUpdatingStatusId] = useState<number | null>(null);
+  const [deletingSupplierId, setDeletingSupplierId] = useState<number | null>(null);
+
+  // Fetch existing Supplier accounts
+  const fetchSuppliers = async () => {
+    try {
+      setLoading(true);
+
+      const data = await getSuppliers();
+      setSuppliers(data);
+    } catch (error: unknown) {
+      console.error("Failed to fetch suppliers:", error);
+
+      toast.error(
+        getErrorMessage(error, "Unable to load Supplier accounts."),
+        { id: "fetch-suppliers-error" }
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchSuppliers();
+  }, []);
+
+  // Open or close the create form
+  const handleAddSupplierClick = () => {
+    setShowForm((current) => !current);
+    setEditingSupplier(null);
+
+    setFullName("");
+    setEmail("");
+    setPassword("");
+  };
+
+  // Create a Supplier account
+  const handleCreateSupplier = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+
+    if (!fullName.trim() || !email.trim() || !password) {
+      toast.error("Please fill in all required fields.");
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+
+      const newSupplier = await createSupplier({
+        full_name: fullName.trim(),
+        email: email.trim(),
+        password,
+        role: "SUPPLIER",
+      });
+
+      setSuppliers([newSupplier]);
+
+      setFullName("");
+      setEmail("");
+      setPassword("");
+      setShowForm(false);
+
+      toast.success("Supplier account created successfully.");
+    } catch (error: unknown) {
+      console.error("Failed to create supplier:", error);
+
+      toast.error(
+        getErrorMessage(error, "Unable to create Supplier account.")
+      );
+
+      // Refresh the list in case another request created
+      // the Supplier at the same time.
+      await fetchSuppliers();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Open the edit form with the Supplier's current details
+  const handleEditClick = (supplier: Supplier) => {
+    setShowForm(false);
+    setEditingSupplier(supplier);
+    setEditFullName(supplier.full_name);
+    setEditEmail(supplier.email);
+  };
+
+  // Update Supplier details
+  const handleUpdateSupplier = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+
+    if (!editingSupplier) return;
+
+    if (!editFullName.trim() || !editEmail.trim()) {
+      toast.error("Please enter the Supplier name and email.");
+      return;
+    }
+
+    try {
+      setEditSubmitting(true);
+
+      const updatedSupplier = await updateUser(editingSupplier.id, {
+        full_name: editFullName.trim(),
+        email: editEmail.trim(),
+      });
+
+      setSuppliers((currentSuppliers) =>
+        currentSuppliers.map((supplier) =>
+          supplier.id === editingSupplier.id
+            ? { ...supplier, ...updatedSupplier }
+            : supplier
+        )
+      );
+
+      setEditingSupplier(null);
+
+      toast.success("Supplier details updated successfully.");
+    } catch (error: unknown) {
+      console.error("Failed to update Supplier:", error);
+
+      toast.error(
+        getErrorMessage(
+          error,
+          "Unable to update Supplier details. Please check the information."
+        )
+      );
+    } finally {
+      setEditSubmitting(false);
+    }
+  };
+
+  // Permanently delete Supplier account
+  const handleDeleteSupplier = async (supplier: Supplier) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to permanently delete ${supplier.full_name}? This action cannot be undone.`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setDeletingSupplierId(supplier.id);
+
+      await deleteUser(supplier.id);
+
+      setSuppliers((currentSuppliers) =>
+        currentSuppliers.filter((item) => item.id !== supplier.id)
+      );
+
+      if (editingSupplier?.id === supplier.id) {
+        setEditingSupplier(null);
+      }
+
+      setShowForm(false);
+
+      toast.success("Supplier account deleted successfully.");
+    } catch (error: unknown) {
+      console.error("Failed to delete Supplier:", error);
+
+      toast.error(
+        getErrorMessage(error, "Unable to delete Supplier account.")
+      );
+    } finally {
+      setDeletingSupplierId(null);
+    }
+  };
+
+  // Activate or deactivate the Supplier
+  const handleStatusChange = async (supplier: Supplier) => {
+    if (updatingStatusId !== null) return;
+
+    const newStatus = !supplier.is_active;
+
+    try {
+      setUpdatingStatusId(supplier.id);
+
+      await updateSupplierStatus(supplier.id, newStatus);
+
+      setSuppliers((currentSuppliers) =>
+        currentSuppliers.map((item) =>
+          item.id === supplier.id
+            ? { ...item, is_active: newStatus }
+            : item
+        )
+      );
+
+      toast.success(
+        `Supplier ${newStatus ? "activated" : "deactivated"} successfully.`
+      );
+    } catch (error: unknown) {
+      console.error("Failed to update Supplier status:", error);
+
+      toast.error(
+        getErrorMessage(error, "Unable to update Supplier status.")
+      );
+    } finally {
+      setUpdatingStatusId(null);
+    }
+  };
+
+  const supplierExists = suppliers.length > 0;
+
+  return (
+    <DashboardLayout title="Supplier Management">
+      <div className="suppliers-page">
+        {/* Page Header */}
+        <div className="suppliers-header">
+          <div className="suppliers-header-content">
+            <h1>Suppliers</h1>
+            <p>Manage the Supplier account for Gather Buy.</p>
+          </div>
+
+          <button
+            type="button"
+            className="add-supplier-btn"
+            disabled={supplierExists || loading}
+            onClick={handleAddSupplierClick}
+            title={
+              supplierExists
+                ? "A Supplier account already exists"
+                : "Create a Supplier account"
+            }
+          >
+            {showForm ? "Cancel" : "+ Add Supplier"}
+          </button>
+        </div>
+
+        {/* Create Supplier Form */}
+        {showForm && !supplierExists && (
+          <form
+            className="supplier-form"
+            onSubmit={handleCreateSupplier}
+            autoComplete="off"
+          >
+            <h2>Create Supplier Account</h2>
+
+            <div className="supplier-form-group">
+              <label htmlFor="supplier-full-name">Full Name</label>
+              <input
+                id="supplier-full-name"
+                type="text"
+                value={fullName}
+                onChange={(event) => setFullName(event.target.value)}
+                placeholder="Enter Supplier name"
+                required
+              />
+            </div>
+
+            <div className="supplier-form-group">
+              <label htmlFor="supplier-email">Email</label>
+              <input
+                id="supplier-email"
+                type="email"
+                name="new-supplier-email"
+                autoComplete="off"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="Enter email address"
+                required
+              />
+            </div>
+
+            <div className="supplier-form-group">
+              <label htmlFor="supplier-password">Password</label>
+              <input
+                id="supplier-password"
+                type="password"
+                name="new-supplier-password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Enter password"
+                required
+              />
+            </div>
+
+            <div className="supplier-form-actions">
+              <button
+                type="button"
+                className="cancel-supplier-btn"
+                onClick={() => setShowForm(false)}
+                disabled={submitting}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                className="submit-supplier-btn"
+                disabled={submitting}
+              >
+                {submitting ? "Creating..." : "Create Supplier"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Edit Supplier Form */}
+        {editingSupplier && (
+          <form
+            className="supplier-form"
+            onSubmit={handleUpdateSupplier}
+            autoComplete="off"
+          >
+            <h2>Edit Supplier Details</h2>
+
+            <div className="supplier-form-group">
+              <label htmlFor="edit-supplier-name">Full Name</label>
+              <input
+                id="edit-supplier-name"
+                type="text"
+                value={editFullName}
+                onChange={(event) => setEditFullName(event.target.value)}
+                required
+              />
+            </div>
+
+            <div className="supplier-form-group">
+              <label htmlFor="edit-supplier-email">Email</label>
+              <input
+                id="edit-supplier-email"
+                type="email"
+                value={editEmail}
+                onChange={(event) => setEditEmail(event.target.value)}
+                required
+              />
+            </div>
+
+            <div className="supplier-form-actions">
+              <button
+                type="button"
+                className="cancel-supplier-btn"
+                onClick={() => setEditingSupplier(null)}
+                disabled={editSubmitting}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                className="submit-supplier-btn"
+                disabled={editSubmitting}
+              >
+                {editSubmitting ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Supplier Details */}
+        <div className="suppliers-table-container">
+          <h2>Supplier Details</h2>
+
+          {loading ? (
+            <p className="suppliers-message" role="status">
+              Loading Supplier details...
+            </p>
+          ) : suppliers.length === 0 ? (
+            <div className="suppliers-empty">
+              <p>No Supplier account has been created yet.</p>
+              <p>You can create one using the Add Supplier button.</p>
+            </div>
+          ) : (
+            <div
+              className="suppliers-table-wrapper"
+              role="region"
+              aria-label="Supplier details"
+              tabIndex={0}
+            >
+              <table className="suppliers-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Status</th>
+                    <th>Account Management</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {suppliers.map((supplier) => (
+                    <tr key={supplier.id}>
+                      <td className="supplier-name-cell">
+                        {supplier.full_name}
+                      </td>
+
+                      <td className="supplier-email-cell">
+                        {supplier.email}
+                      </td>
+
+                      <td>
+                        <span
+                          className={
+                            supplier.is_active
+                              ? "supplier-status active"
+                              : "supplier-status inactive"
+                          }
+                        >
+                          {supplier.is_active ? "Active" : "Inactive"}
+                        </span>
+                      </td>
+
+                      <td>
+                        <div className="supplier-actions">
+                          <label className="status-toggle">
+                            <input
+                              type="checkbox"
+                              checked={supplier.is_active}
+                              disabled={updatingStatusId !== null}
+                              onChange={() => handleStatusChange(supplier)}
+                              aria-label={`Change status for ${supplier.full_name}`}
+                            />
+                            <span className="toggle-slider" />
+                          </label>
+
+                          <button
+                            type="button"
+                            className="edit-supplier-btn"
+                            onClick={() => handleEditClick(supplier)}
+                          >
+                            Edit
+                          </button>
+
+                          <button
+                            type="button"
+                            className="delete-supplier-btn"
+                            onClick={() => handleDeleteSupplier(supplier)}
+                            disabled={deletingSupplierId !== null}
+                          >
+                            {deletingSupplierId === supplier.id
+                              ? "Deleting..."
+                              : "Delete"}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {supplierExists && (
+          <p className="supplier-limit-note">
+            Only one Supplier account is allowed in Gather Buy.
+            Deactivating this account will not allow another Supplier
+            to be created.
+          </p>
+        )}
+      </div>
+    </DashboardLayout>
+  );
+}
+
+export default SuppliersPage;

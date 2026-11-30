@@ -1,26 +1,33 @@
+
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from datetime import date
-
 from app.db.session import get_db
 from app.models.user import User, UserRole
-from app.schemas.order import OrderResponse, OrderCreate, OrderUpdate, OrderStatusUpdate
-from app.api.dependencies import get_current_user, require_roles
-from app.schemas.bulk_order import BulkOrderResponse
+from app.schemas.order import (
+    OrderResponse,
+    OrderCreate,
+    OrderUpdate,
+)
+from app.schemas.bulk_order import (
+    BulkOrderResponse,
+    BulkOrderCyclePageResponse,
+)
+from app.api.dependencies import (
+    get_current_user,
+    require_roles,
+)
 from app.services.order import (
     list_my_orders,
     get_order_details,
     place_order,
     get_supplier_bulk_orders,
     edit_order,
-    update_order_status,
-    settle_community_orders
-)
-
-from app.services.order import (
-    list_my_orders,
-    get_order_details
+    settle_community_orders,
+    dispatch_community_bulk_order,
+    list_supplier_bulk_order_cycles,
 )
 
 router = APIRouter(
@@ -29,22 +36,66 @@ router = APIRouter(
 )
 
 
-@router.get("/bulk", response_model=BulkOrderResponse)
+# --------------------------------------------------
+# SUPPLIER: VIEW COMMUNITY BULK ORDERS
+# --------------------------------------------------
+
+@router.get(
+    "/bulk",
+    response_model=BulkOrderResponse
+)
 def get_bulk_orders(
     community_id: int,
-    order_date: date,
+    cycle_start: datetime,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(
+        require_roles(UserRole.SUPPLIER)
+    )
 ):
     try:
         return get_supplier_bulk_orders(
             db,
             current_user,
             community_id,
-            order_date
+            cycle_start
         )
-    except PermissionError as e:
-        raise HTTPException(status_code=403, detail=str(e))
+
+    except PermissionError as exc:
+        raise HTTPException(
+            status_code=403,
+            detail=str(exc)
+        )
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc)
+        )
+
+
+# --------------------------------------------------
+# RESIDENT: LIST MY ORDERS
+# --------------------------------------------------
+
+@router.get(
+    "/",
+    response_model=list[OrderResponse]
+)
+def get_my_orders_api(
+    current_user: User = Depends(
+        require_roles(UserRole.RESIDENT)
+    ),
+    db: Session = Depends(get_db)
+):
+    return list_my_orders(
+        db=db,
+        current_user=current_user
+    )
+
+
+# --------------------------------------------------
+# RESIDENT: PLACE ORDER
+# --------------------------------------------------
 
 @router.post(
     "/",
@@ -70,40 +121,23 @@ def place_order_api(
             status_code=403,
             detail=str(exc)
         )
-    #requested product doesn't exist 
+
     except LookupError as exc:
         raise HTTPException(
             status_code=404,
             detail=str(exc)
         )
-    #insufficient wallet balance or insufficient stock
+
     except ValueError as exc:
         raise HTTPException(
             status_code=400,
             detail=str(exc)
         )
 
-@router.get(
-    "/",
-    response_model=list[OrderResponse]
-)
-def get_my_orders_api(
-    current_user: User = Depends(
-        require_roles(UserRole.RESIDENT)
-    ),
-    db: Session = Depends(get_db)
-):
-    try:
-        return list_my_orders(
-            db=db,
-            current_user=current_user
-        )
 
-    except PermissionError as exc:
-        raise HTTPException(
-            status_code=403,
-            detail=str(exc)
-        )
+# --------------------------------------------------
+# RESIDENT: VIEW ORDER DETAILS
+# --------------------------------------------------
 
 @router.get(
     "/{order_id}",
@@ -135,77 +169,155 @@ def get_order_details_api(
             detail=str(exc)
         )
 
-@router.put("/{order_id}", response_model=OrderResponse)
+
+# --------------------------------------------------
+# RESIDENT: EDIT ORDER
+# --------------------------------------------------
+
+@router.put(
+    "/{order_id}",
+    response_model=OrderResponse
+)
 def update_order(
     order_id: int,
     order_data: OrderUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(
+        require_roles(UserRole.RESIDENT)
+    )
 ):
     try:
-        updated_order = edit_order(
-            db,
-            current_user,
-            order_id,
-            order_data.items
-        )
-        return updated_order
-
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-
-    except Exception:
-        raise HTTPException(
-            status_code=500,
-            detail="Failed to update order"
+        return edit_order(
+            db=db,
+            current_user=current_user,
+            order_id=order_id,
+            items=order_data.items
         )
 
-@router.patch("/{order_id}/status", response_model=OrderResponse)
-def change_order_status(
-    order_id: int,
-    status_data: OrderStatusUpdate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    try:
-        updated_order = update_order_status(
-            db,
-            current_user,
-            order_id,
-            status_data.status
-        )
-        return updated_order
-
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-
-    except Exception:
-        raise HTTPException(
-            status_code=500,
-            detail="Failed to update order status"
-        )
-
-@router.post("/settle")
-def settle_orders(
-    community_id: int,
-    order_date: date,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    if current_user.role != UserRole.SUPPLIER:
+    except PermissionError as exc:
         raise HTTPException(
             status_code=403,
-            detail="Only suppliers can settle community orders"
+            detail=str(exc)
         )
 
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail=str(exc)
+        )
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc)
+        )
+
+
+# --------------------------------------------------
+# SUPPLIER: MANUAL SETTLEMENT
+# --------------------------------------------------
+
+@router.post(
+    "/bulk/settle"
+)
+def settle_orders(
+    community_id: int,
+    cycle_start: datetime,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_roles(UserRole.SUPPLIER)
+    )
+):
     try:
         return settle_community_orders(
             db,
             community_id,
-            order_date
+            cycle_start
         )
-    except Exception:
+
+    except PermissionError as exc:
         raise HTTPException(
-            status_code=500,
-            detail="Failed to settle orders"
+            status_code=403,
+            detail=str(exc)
+        )
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc)
+        )
+
+
+# --------------------------------------------------
+# SUPPLIER: DISPATCH COMMUNITY BULK ORDER
+# --------------------------------------------------
+
+@router.patch(
+    "/bulk/dispatch"
+)
+def dispatch_bulk_order(
+    community_id: int,
+    cycle_start: datetime,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_roles(UserRole.SUPPLIER)
+    )
+):
+    try:
+        return dispatch_community_bulk_order(
+            db,
+            current_user,
+            community_id,
+            cycle_start
+        )
+
+    except PermissionError as exc:
+        raise HTTPException(
+            status_code=403,
+            detail=str(exc)
+        )
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc)
+        )
+
+
+# --------------------------------------------------
+# SUPPLIER: LIST BULK ORDER CYCLES
+# --------------------------------------------------
+
+@router.get(
+    "/bulk/cycles",
+    response_model=BulkOrderCyclePageResponse
+)
+def get_bulk_order_cycles(
+    page: int = 1,
+    page_size: int = 10,
+    sort_by: str = "newest",
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_roles(UserRole.SUPPLIER)
+    )
+):
+    try:
+        return list_supplier_bulk_order_cycles(
+            db,
+            current_user,
+            page,
+            page_size,
+            sort_by
+        )
+
+    except PermissionError as exc:
+        raise HTTPException(
+            status_code=403,
+            detail=str(exc)
+        )
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc)
         )

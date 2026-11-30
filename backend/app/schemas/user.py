@@ -1,4 +1,5 @@
 from pydantic import BaseModel, EmailStr, ConfigDict
+from decimal import Decimal 
 
 from app.models.user import UserRole
 
@@ -15,6 +16,7 @@ class UserUpdate(BaseModel):
     full_name: str | None = None
     email: EmailStr | None = None
     flat_number: str | None = None
+    community_id: int | None = None
 
 class UserStatusUpdate(BaseModel):
     is_active: bool
@@ -27,5 +29,6 @@ class UserResponse(BaseModel):
     is_active: bool
     community_id: int | None = None
     flat_number: str | None = None
+    wallet_balance: Decimal | None = None
 
     model_config = ConfigDict(from_attributes=True)

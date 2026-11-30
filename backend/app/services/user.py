@@ -1,6 +1,6 @@
 
 from sqlalchemy.orm import Session
-
+from sqlalchemy.exc import IntegrityError
 from decimal import Decimal
 
 from app.models.user import User, UserRole
@@ -12,11 +12,14 @@ from app.repositories.user import (
     update_user_status,
     get_apartment_admins,
     get_suppliers,
-    get_residents_by_community
+    get_residents_by_community,
+    delete_user,
 )
 from app.repositories.community import get_community_by_id
 from app.core.security import hash_password
 
+class SupplierAlreadyExistsError(Exception):
+    pass
 
 ROLE_PERMISSIONS = {
     UserRole.SUPER_ADMIN: {
@@ -46,6 +49,18 @@ def register_user(
         raise PermissionError(
             "You are not authorized to create this account type"
         )
+
+    # Only one Supplier account is allowed in the application
+    if role == UserRole.SUPPLIER:
+        existing_suppliers = get_suppliers(db)
+
+        if existing_suppliers:
+            raise SupplierAlreadyExistsError(
+                "A supplier account already exists. "
+                "Only one supplier is allowed."
+            )
+
+        
 
     # 2. Check whether email already exists
     email = email.strip().lower()
@@ -114,7 +129,31 @@ def register_user(
     }
 
     # 5. Save user
-    return create_user(db, user_data)
+
+    try:
+        return create_user(db, user_data)
+
+    except IntegrityError as exc:
+        db.rollback()
+
+        # Check whether the database rejected this because
+        # another Supplier account already exists.
+        constraint_name = getattr(
+            getattr(exc.orig, "diag", None),
+            "constraint_name",
+            None
+        )
+
+        if (
+            role == UserRole.SUPPLIER
+            and constraint_name == "uq_users_single_supplier"
+        ):
+            raise SupplierAlreadyExistsError(
+                "A supplier account already exists. "
+                "Only one supplier is allowed."
+            ) from exc
+
+        raise
 
 
 def list_apartment_admins(db: Session):
@@ -194,6 +233,19 @@ def edit_user(
 
         update_data["flat_number"] = update_data["flat_number"].strip()
 
+    if "community_id" in update_data:
+        if target_user.role != UserRole.APARTMENT_ADMIN:
+            raise ValueError(
+                "Community can only be changed for Apartment Admins"
+            )
+
+        community = get_community_by_id(
+            db,
+            update_data["community_id"]
+        )
+
+        if not community:
+            raise ValueError("Community does not exist")
     # 4. Update the database record
     return update_user(db, target_user, update_data)
 
@@ -263,3 +315,32 @@ def change_user_status(
         user=target_user,
         is_active=is_active
     )
+
+def delete_user_by_id(
+    db: Session,
+    current_user: User,
+    user_id: int
+):
+    # 1. Find the user
+    target_user = get_user_by_id(db, user_id)
+
+    if not target_user:
+        raise LookupError("User not found")
+
+    # 2. Only Super Admin can perform this operation
+    if current_user.role != UserRole.SUPER_ADMIN:
+        raise PermissionError(
+            "Only Super Admin can delete users"
+        )
+
+    # 3. Restrict deletion to Apartment Admins and Suppliers
+    if target_user.role not in {
+        UserRole.APARTMENT_ADMIN,
+        UserRole.SUPPLIER
+    }:
+        raise PermissionError(
+            "Super Admin can only delete Apartment Admins and Suppliers"
+        )
+
+    # 4. Delete the user
+    delete_user(db, target_user)
