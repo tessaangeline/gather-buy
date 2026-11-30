@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import datetime
 from decimal import Decimal
 
 from pydantic import BaseModel
@@ -15,14 +15,23 @@ class BulkOrderProductResponse(BaseModel):
 #Represents the complete bulk order for a community on a specific date
 class BulkOrderResponse(BaseModel):
     community_id: int
-    order_date: date
+    cycle_start: datetime
+    cycle_end: datetime
     products: list[BulkOrderProductResponse]
     status: str
 
 class BulkOrderCycleResponse(BaseModel):
     community_id: int
     community_name: str
-    order_date: date
+    cycle_start: datetime
+    cycle_end: datetime
     total_orders: int
     total_residents: int
     status: str
+
+class BulkOrderCyclePageResponse(BaseModel):
+    items: list[BulkOrderCycleResponse]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int

@@ -2,6 +2,7 @@
 from datetime import datetime
 from decimal import Decimal
 from enum import Enum
+from app.utils.order_utils import INDIA_TIMEZONE
 
 from sqlalchemy import (
     Integer,
@@ -48,7 +49,7 @@ class Order(Base):
 
     order_date: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        default=datetime.now,
+        default=lambda: datetime.now(INDIA_TIMEZONE),
         nullable=False
     )
 

@@ -7,9 +7,20 @@ import { getProductStats } from "../products/productService";
 import type { ProductStats } from "../products/productService";
 
 import { getBulkOrderCycles } from "../orders/orderService";
-import type { BulkOrderCycle } from "../orders/orderService";
+import type {
+  BulkOrderCycle,
+} from "../orders/orderService";
 
 import "./SupplierDashboard.css";
+
+function formatCycleDate(date: string) {
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  }).format(new Date(date));
+}
 
 function SupplierDashboard() {
   const [productStats, setProductStats] = useState<ProductStats | null>(null);
@@ -25,11 +36,13 @@ function SupplierDashboard() {
 
         const [products, orderCycles] = await Promise.all([
           getProductStats(),
-          getBulkOrderCycles(),
+          getBulkOrderCycles(1, 10, "newest"),
         ]);
 
         setProductStats(products);
-        setCycles(orderCycles);
+
+        // The API now returns a paginated object.
+        setCycles(orderCycles.items);
       } catch (err: any) {
         setError(
           err.response?.data?.detail ||
@@ -43,7 +56,7 @@ function SupplierDashboard() {
     fetchDashboardData();
   }, []);
 
-  // Calculate bulk order statistics
+  // Calculate bulk order statistics from the cycles returned.
   const orderStats = {
     total: cycles.length,
     pending: cycles.filter((cycle) => cycle.status === "PENDING").length,
@@ -52,13 +65,11 @@ function SupplierDashboard() {
     mixed: cycles.filter((cycle) => cycle.status === "MIXED").length,
   };
 
-  // Get the five most recent order cycles
   const recentCycles = cycles.slice(0, 5);
 
   return (
     <DashboardLayout title="Dashboard">
       <div className="supplier-dashboard">
-        {/* Page Header */}
         <div className="supplier-dashboard-header">
           <div>
             <h2>Supplier Overview</h2>
@@ -97,13 +108,17 @@ function SupplierDashboard() {
                 <div className="supplier-stat-card">
                   <span className="stat-label">Active Products</span>
                   <strong>{productStats?.active_products ?? 0}</strong>
-                  <span className="stat-description">Currently active</span>
+                  <span className="stat-description">
+                    Currently active
+                  </span>
                 </div>
 
                 <div className="supplier-stat-card">
                   <span className="stat-label">Out of Stock</span>
                   <strong>{productStats?.out_of_stock ?? 0}</strong>
-                  <span className="stat-description">No available stock</span>
+                  <span className="stat-description">
+                    No available stock
+                  </span>
                 </div>
               </div>
             </section>
@@ -124,7 +139,7 @@ function SupplierDashboard() {
                   <span className="stat-label">Total Order Cycles</span>
                   <strong>{orderStats.total}</strong>
                   <span className="stat-description">
-                    Across all communities
+                    In the latest 10 cycles
                   </span>
                 </div>
 
@@ -132,14 +147,16 @@ function SupplierDashboard() {
                   <span className="stat-label">Pending</span>
                   <strong>{orderStats.pending}</strong>
                   <span className="stat-description">
-                    Awaiting confirmation
+                    Awaiting settlement
                   </span>
                 </div>
 
                 <div className="supplier-stat-card confirmed-card">
                   <span className="stat-label">Confirmed</span>
                   <strong>{orderStats.confirmed}</strong>
-                  <span className="stat-description">Awaiting dispatch</span>
+                  <span className="stat-description">
+                    Awaiting dispatch
+                  </span>
                 </div>
 
                 <div className="supplier-stat-card dispatched-card">
@@ -151,7 +168,6 @@ function SupplierDashboard() {
                 </div>
               </div>
 
-              {/* Mixed Status Warning */}
               {orderStats.mixed > 0 && (
                 <div className="dashboard-mixed-note">
                   <strong>
@@ -186,7 +202,7 @@ function SupplierDashboard() {
                     <thead>
                       <tr>
                         <th>Community</th>
-                        <th>Order Date</th>
+                        <th>Order Cycle</th>
                         <th>Orders</th>
                         <th>Residents</th>
                         <th>Status</th>
@@ -197,10 +213,14 @@ function SupplierDashboard() {
                     <tbody>
                       {recentCycles.map((cycle) => (
                         <tr
-                          key={`${cycle.community_id}-${cycle.order_date}`}
+                          key={`${cycle.community_id}-${cycle.cycle_start}`}
                         >
                           <td>{cycle.community_name}</td>
-                          <td>{cycle.order_date}</td>
+                          <td>
+                            {formatCycleDate(cycle.cycle_start)}
+                            {" - "}
+                            {formatCycleDate(cycle.cycle_end)}
+                          </td>
                           <td>{cycle.total_orders}</td>
                           <td>{cycle.total_residents}</td>
                           <td>

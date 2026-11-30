@@ -514,3 +514,43 @@
     width: 100%;
   }
 }
+
+.cycles-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cycles-header-actions select {
+  padding: 9px 12px;
+  border: 1px solid #e2e5e9;
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+
+.cycle-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.cycle-pagination button {
+  padding: 8px 14px;
+  border: 1px solid #e2e5e9;
+  border-radius: 8px;
+  background: white;
+  cursor: pointer;
+}
+
+.cycle-pagination button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cycle-pagination span {
+  font-size: 14px;
+}

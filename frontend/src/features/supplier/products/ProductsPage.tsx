@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { getProducts, createProduct, updateProduct, adjustProductStock, updateProductStatus, getProductStats } from "./productService";
 import type { Product, CreateProductData, ProductStats } from "./productService";
 
@@ -42,7 +42,8 @@ function ProductsPage() {
    const [openActionMenu, setOpenActionMenu] = useState<number | null>(null);
    const [searchTerm, setSearchTerm] = useState("");
    const [availabilityFilter, setAvailabilityFilter] = useState("");
-   
+
+   const productFormRef = useRef<HTMLFormElement>(null);
 
   // Fetch products from the backend
   const fetchProducts = async (
@@ -152,18 +153,26 @@ function ProductsPage() {
     }
 
     const handleEditClick = (product: Product) => {
-        setEditingProduct(product);
+      setEditingProduct(product);
 
-        setEditFormData({
-            name: product.name,
-            description: product.description || "",
-            unit: product.unit,
-            retail_price: String(product.retail_price),
-        });
+      setEditFormData({
+          name: product.name,
+          description: product.description || "",
+          unit: product.unit,
+          retail_price: String(product.retail_price),
+      });
 
-        setEditImage(undefined);
-        setError("");
-        };
+      setEditImage(undefined);
+      setError("");
+
+      // Scroll to the Edit Product form
+      setTimeout(() => {
+          productFormRef.current?.scrollIntoView({
+              behavior: "smooth",
+              block: "start",
+          });
+      }, 100);
+  };
 
     const handleUpdateProduct = async (
         event: React.FormEvent<HTMLFormElement>
@@ -384,6 +393,7 @@ function ProductsPage() {
         
 {editingProduct && (
   <form
+    ref={productFormRef}
     className="product-form-container edit-product-form"
     onSubmit={handleUpdateProduct}
   >
@@ -848,7 +858,9 @@ function ProductsPage() {
                 Previous
             </button>
 
-            <span>Page {currentPage}</span>
+            <span>
+              Page {currentPage} of {Math.ceil((stats?.total_products ?? 0) / pageSize)}
+            </span>
 
             <button
                 type="button"

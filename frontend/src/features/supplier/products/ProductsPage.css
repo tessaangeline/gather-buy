@@ -746,3 +746,7 @@
     width: 100%;
   }
 }
+
+.product-form-section {
+  scroll-margin-top: 100px;
+}

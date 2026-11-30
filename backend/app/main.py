@@ -12,12 +12,14 @@ from app.scheduler import start_scheduler, scheduler
 async def lifespan(app: FastAPI):
     start_scheduler()
     yield
-    scheduler.shutdown()
+    if scheduler.running:
+        scheduler.shutdown()
 
 app = FastAPI(
     title="Gather Buy API",
     description="Community-Based Bulk Ordering Platform",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan
 )
 
 app.add_middleware(
