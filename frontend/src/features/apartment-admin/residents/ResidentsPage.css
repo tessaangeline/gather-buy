@@ -1,10 +1,17 @@
 
+/* =====================================
+   RESIDENTS PAGE
+===================================== */
+
 .residents-page {
   width: 100%;
   max-width: 1200px;
+  min-width: 0;
   margin: 0 auto;
   color: #243c31;
 }
+
+/* Header */
 
 .residents-header {
   display: flex;
@@ -14,19 +21,27 @@
   margin-bottom: 28px;
 }
 
+.residents-header-content {
+  min-width: 0;
+}
+
 .residents-header h1 {
   margin: 0;
   font-size: 25px;
   font-weight: 700;
+  line-height: 1.3;
 }
 
 .residents-header p {
   margin: 7px 0 0;
   color: #718078;
   font-size: 14px;
+  line-height: 1.5;
 }
 
 .add-resident-btn {
+  flex-shrink: 0;
+  min-height: 42px;
   padding: 11px 18px;
   border: none;
   border-radius: 8px;
@@ -35,6 +50,11 @@
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.add-resident-btn:hover {
+  background: #206333;
 }
 
 .add-resident-btn:disabled {
@@ -42,14 +62,17 @@
   cursor: not-allowed;
 }
 
+/* Statistics */
+
 .resident-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
   margin-bottom: 25px;
 }
 
 .resident-stat-card {
+  min-width: 0;
   padding: 22px;
   background: white;
   border: 1px solid #e9eee9;
@@ -67,18 +90,25 @@
 .resident-stat-card strong {
   font-size: 28px;
   font-weight: 700;
+  color: #243c31;
 }
 
+/* Residents Table Card */
+
 .residents-table-card {
+  width: 100%;
+  min-width: 0;
   background: white;
   border: 1px solid #e9eee9;
   border-radius: 12px;
   overflow: hidden;
 }
 
+/* Search, Filter and Sort Toolbar */
+
 .residents-toolbar {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: 14px;
   padding: 20px;
   border-bottom: 1px solid #edf0ed;
@@ -87,6 +117,7 @@
 .residents-toolbar input,
 .residents-toolbar select {
   height: 42px;
+  min-width: 0;
   padding: 0 13px;
   border: 1px solid #dce4dd;
   border-radius: 8px;
@@ -94,11 +125,17 @@
   color: #243c31;
   font-size: 13px;
   outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .residents-toolbar input {
   flex: 1;
   max-width: 420px;
+}
+
+.residents-toolbar select {
+  min-width: 155px;
+  cursor: pointer;
 }
 
 .residents-toolbar input:focus,
@@ -107,13 +144,23 @@
   box-shadow: 0 0 0 3px rgba(40, 122, 62, 0.1);
 }
 
+/* Table */
+
 .residents-table-wrapper {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.residents-table-wrapper:focus-visible {
+  outline: 2px solid #287a3e;
+  outline-offset: -2px;
 }
 
 .residents-table {
   width: 100%;
+  min-width: 760px;
   border-collapse: collapse;
   text-align: left;
 }
@@ -144,6 +191,8 @@
   font-weight: 600;
 }
 
+/* Status */
+
 .resident-status {
   display: inline-block;
   padding: 5px 10px;
@@ -162,8 +211,15 @@
   color: #bd4545;
 }
 
+/* Actions */
+
+.resident-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .resident-action-btn {
-  margin-right: 8px;
   padding: 6px 10px;
   border: 1px solid #dce4dd;
   border-radius: 6px;
@@ -171,56 +227,16 @@
   color: #287a3e;
   font-size: 12px;
   cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.resident-action-btn:hover {
+  background: #f1f7f2;
 }
 
 .resident-action-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-.residents-message {
-  padding: 55px 20px;
-  color: #718078;
-  text-align: center;
-  font-size: 14px;
-}
-
-.residents-error {
-  margin: 18px 20px 0;
-  padding: 12px 15px;
-  border-radius: 8px;
-  background: #fff0f0;
-  color: #bd4545;
-  font-size: 13px;
-}
-
-@media (max-width: 768px) {
-  .resident-stats {
-    grid-template-columns: 1fr;
-  }
-
-  .residents-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .residents-toolbar {
-    flex-direction: column;
-  }
-
-  .residents-toolbar input {
-    max-width: none;
-  }
-}
-
-
-.residents-success {
-  margin-bottom: 18px;
-  padding: 12px 15px;
-  border-radius: 8px;
-  background: #e8f5eb;
-  color: #287a3e;
-  font-size: 13px;
 }
 
 .resident-action-btn.activate-btn {
@@ -231,6 +247,20 @@
   color: #bd4545;
 }
 
+/* Loading and Empty States */
+
+.residents-message {
+  padding: 55px 20px;
+  color: #718078;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* =====================================
+   ADD / EDIT MODAL
+===================================== */
+
 .resident-modal-overlay {
   position: fixed;
   inset: 0;
@@ -240,6 +270,7 @@
   align-items: center;
   padding: 20px;
   background: rgba(20, 35, 27, 0.5);
+  overflow-y: auto;
 }
 
 .resident-modal {
@@ -256,23 +287,31 @@
 .resident-modal-header {
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
   gap: 15px;
   margin-bottom: 24px;
+}
+
+.resident-modal-header > div {
+  min-width: 0;
 }
 
 .resident-modal-header h2 {
   margin: 0;
   color: #243c31;
   font-size: 21px;
+  line-height: 1.3;
 }
 
 .resident-modal-header p {
   margin: 7px 0 0;
   color: #718078;
   font-size: 13px;
+  line-height: 1.5;
 }
 
 .modal-close-btn {
+  flex-shrink: 0;
   width: 32px;
   height: 32px;
   border: none;
@@ -281,6 +320,11 @@
   color: #53645a;
   font-size: 23px;
   cursor: pointer;
+}
+
+.modal-close-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .resident-modal form {
@@ -297,6 +341,7 @@
 
 .resident-modal form input {
   width: 100%;
+  min-width: 0;
   height: 43px;
   padding: 0 12px;
   border: 1px solid #dce4dd;
@@ -314,12 +359,14 @@
 .resident-modal-actions {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 25px;
 }
 
 .modal-cancel-btn,
 .modal-submit-btn {
+  min-height: 40px;
   padding: 11px 17px;
   border-radius: 7px;
   font-size: 13px;
@@ -339,56 +386,31 @@
   color: white;
 }
 
+.modal-submit-btn:hover {
+  background: #206333;
+}
+
 .modal-submit-btn:disabled,
 .modal-cancel-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
 
-.modal-error {
-  margin: 15px 0 0;
+/* Focus States */
+
+.add-resident-btn:focus-visible,
+.resident-action-btn:focus-visible,
+.modal-close-btn:focus-visible,
+.modal-cancel-btn:focus-visible,
+.modal-submit-btn:focus-visible {
+  outline: 2px solid #287a3e;
+  outline-offset: 3px;
 }
 
+/* =====================================
+   TABLET
+===================================== */
 
-/* Search, Filter and Sort Toolbar */
-.residents-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 20px;
-  border-bottom: 1px solid #edf0ed;
-}
-
-.residents-toolbar input,
-.residents-toolbar select {
-  height: 42px;
-  padding: 0 13px;
-  border: 1px solid #dce4dd;
-  border-radius: 8px;
-  background: white;
-  color: #243c31;
-  font-size: 13px;
-  outline: none;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.residents-toolbar input {
-  flex: 1;
-  min-width: 180px;
-}
-
-.residents-toolbar select {
-  min-width: 155px;
-  cursor: pointer;
-}
-
-.residents-toolbar input:focus,
-.residents-toolbar select:focus {
-  border-color: #287a3e;
-  box-shadow: 0 0 0 3px rgba(40, 122, 62, 0.1);
-}
-
-/* Tablet */
 @media (max-width: 900px) {
   .residents-toolbar {
     flex-wrap: wrap;
@@ -404,17 +426,139 @@
   }
 }
 
-/* Mobile */
+/* =====================================
+   MOBILE
+===================================== */
+
 @media (max-width: 600px) {
+  .residents-header {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+
+  .residents-header h1 {
+    font-size: 21px;
+  }
+
+  .residents-header p {
+    font-size: 13px;
+  }
+
+  .add-resident-btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .resident-stats {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .resident-stat-card {
+    padding: 17px;
+  }
+
+  .resident-stat-card span {
+    margin-bottom: 8px;
+  }
+
+  .resident-stat-card strong {
+    font-size: 25px;
+  }
+
+  .residents-table-card {
+    border-radius: 10px;
+  }
+
   .residents-toolbar {
     flex-direction: column;
     align-items: stretch;
     padding: 15px;
+    gap: 11px;
   }
 
   .residents-toolbar input,
   .residents-toolbar select {
     width: 100%;
     max-width: none;
+    min-height: 42px;
+  }
+
+  .residents-table {
+    min-width: 740px;
+  }
+
+  .residents-table th {
+    padding: 13px 14px;
+  }
+
+  .residents-table td {
+    padding: 14px;
+    font-size: 12px;
+  }
+
+  .residents-message {
+    padding: 35px 15px;
+    font-size: 13px;
+  }
+
+  .resident-modal-overlay {
+    align-items: flex-end;
+    padding: 12px;
+  }
+
+  .resident-modal {
+    max-height: 90vh;
+    padding: 20px;
+    border-radius: 14px;
+  }
+
+  .resident-modal-header {
+    margin-bottom: 16px;
+  }
+
+  .resident-modal-header h2 {
+    font-size: 19px;
+  }
+
+  .resident-modal-actions {
+    flex-direction: column-reverse;
+    gap: 9px;
+    margin-top: 20px;
+  }
+
+  .modal-cancel-btn,
+  .modal-submit-btn {
+    width: 100%;
+    min-height: 43px;
+  }
+}
+
+/* =====================================
+   SMALL MOBILE
+===================================== */
+
+@media (max-width: 360px) {
+  .residents-header h1 {
+    font-size: 19px;
+  }
+
+  .resident-stat-card {
+    padding: 15px;
+  }
+
+  .residents-toolbar {
+    padding: 12px;
+  }
+
+  .resident-modal {
+    padding: 16px;
+  }
+
+  .resident-modal-header h2 {
+    font-size: 18px;
   }
 }

@@ -1,55 +1,68 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+
 import { useAuth } from "../../features/auth/AuthContext";
 
 interface NavbarProps {
   title: string;
+  onMenuClick: () => void;
+  isMobileMenuOpen: boolean;
 }
 
-function Navbar({ title }: NavbarProps) {
+function Navbar({
+  title,
+  onMenuClick,
+  isMobileMenuOpen,
+}: NavbarProps) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const handleLogout = async () => {
     try {
-      setError("");
+      setLoading(true);
       await logout();
-
       navigate("/login", { replace: true });
-    } catch (err) {
-      console.error("Logout failed:", err);
-      setError("Unable to log out. Please try again.");
+    } catch (error) {
+      console.error("Logout failed:", error);
+      toast.error("Unable to log out. Please try again.");
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
     <header className="dashboard-navbar">
-      <div>
-        <h1>{title}</h1>
-        <p>Manage your Gather Buy platform</p>
+      <div className="navbar-heading">
+        <button
+          type="button"
+          className="mobile-menu-button"
+          onClick={onMenuClick}
+          aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
+          aria-expanded={isMobileMenuOpen}
+        >
+          {isMobileMenuOpen ? "✕" : "☰"}
+        </button>
+
+        <div>
+          <h1>{title}</h1>
+          <p>Manage your Gather Buy platform</p>
+        </div>
       </div>
 
-      <div className="navbar-user">
-        <div className="navbar-avatar">
-          {user?.full_name.charAt(0).toUpperCase()}
-        </div>
-
-        <div className="navbar-user-details">
-          <strong>{user?.full_name}</strong>
-          <span>{user?.role.replaceAll("_", " ")}</span>
-        </div>
 
         <button
+          type="button"
           className="navbar-logout-btn"
           onClick={handleLogout}
+          disabled={loading}
         >
-          Logout
+          <span className="logout-icon">↪</span>
+          {loading ? "Logging out..." : "Logout"}
         </button>
-      </div>
 
-      {error && <p className="navbar-error">{error}</p>}
     </header>
   );
 }

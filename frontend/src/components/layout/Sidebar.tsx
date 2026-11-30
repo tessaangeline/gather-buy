@@ -11,6 +11,7 @@ interface NavItem {
 interface SidebarProps {
   isCollapsed: boolean;
   onToggle: () => void;
+  onNavigate: () => void;
 }
 
 const navigation: Record<string, NavItem[]> = {
@@ -40,7 +41,11 @@ const navigation: Record<string, NavItem[]> = {
   ],
 };
 
-function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
+function Sidebar({
+  isCollapsed,
+  onToggle,
+  onNavigate,
+}: SidebarProps) {
   const { user } = useAuth();
 
   if (!user) return null;
@@ -48,28 +53,29 @@ function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
   const items = navigation[user.role] ?? [];
 
   return (
-    <aside className={`sidebar ${isCollapsed ? "collapsed" : ""}`}>
-      {/* Sidebar Brand */}
+    <aside
+      className={`sidebar ${isCollapsed ? "collapsed" : ""}`}
+      aria-label="Main navigation"
+    >
       <div className="sidebar-brand">
-      <div className="sidebar-brand-content">
-        <div className="sidebar-logo">GB</div>
-        {!isCollapsed && <span>gather buy</span>}
+        <div className="sidebar-brand-content">
+          <div className="sidebar-logo">GB</div>
+          {!isCollapsed && <span>gather buy</span>}
+        </div>
+
+        <button
+          type="button"
+          className="sidebar-toggle"
+          onClick={onToggle}
+          title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          <span className="sidebar-toggle-icon">
+            {isCollapsed ? "›" : "‹"}
+          </span>
+        </button>
       </div>
 
-      <button
-        type="button"
-        className="sidebar-toggle"
-        onClick={onToggle}
-        title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-        aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-      >
-        <span className="sidebar-toggle-icon">
-          {isCollapsed ? "›" : "‹"}
-        </span>
-      </button>
-    </div>
-
-      {/* Navigation */}
       <div className="sidebar-section-label">
         {!isCollapsed && "MENU"}
       </div>
@@ -80,6 +86,7 @@ function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
             key={item.path}
             to={item.path}
             title={isCollapsed ? item.label : undefined}
+            onClick={onNavigate}
             className={({ isActive }) =>
               `sidebar-link ${isActive ? "active" : ""}`
             }
@@ -91,7 +98,6 @@ function Sidebar({ isCollapsed, onToggle }: SidebarProps) {
         ))}
       </nav>
 
-      {/* User Information */}
       <div className="sidebar-bottom">
         <div className="sidebar-user">
           <div className="sidebar-avatar">

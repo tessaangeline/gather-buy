@@ -1,22 +1,44 @@
 
+/* =====================================
+   COMMUNITIES PAGE
+===================================== */
+
+.communities-page {
+  width: 100%;
+  min-width: 0;
+  color: #243c31;
+}
+
+/* Header */
+
 .communities-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 16px;
   margin-bottom: 28px;
+}
+
+.communities-header-content {
+  min-width: 0;
 }
 
 .communities-header h2 {
   color: #173f35;
   font-size: 24px;
-  margin-bottom: 8px;
+  line-height: 1.3;
+  margin: 0 0 8px;
 }
 
 .communities-header p {
   color: #777;
   font-size: 14px;
+  line-height: 1.5;
+  margin: 0;
 }
+
+/* Buttons */
 
 .add-community-button,
 .submit-button {
@@ -27,6 +49,8 @@
   border-radius: 8px;
   cursor: pointer;
   font-weight: 500;
+  font-size: 13px;
+  transition: background 0.2s ease;
 }
 
 .add-community-button:hover,
@@ -34,7 +58,40 @@
   background: #173f35;
 }
 
+.cancel-button {
+  background: #f0f2f0;
+  color: #40554a;
+  border: none;
+  padding: 12px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.cancel-button:hover {
+  background: #e3e8e3;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.add-community-button:focus-visible,
+.submit-button:focus-visible,
+.cancel-button:focus-visible,
+.edit-community-btn:focus-visible,
+.delete-community-btn:focus-visible {
+  outline: 2px solid #39765c;
+  outline-offset: 3px;
+}
+
+/* Create and Edit Forms */
+
 .community-form {
+  width: 100%;
+  min-width: 0;
   background: white;
   padding: 24px;
   border: 1px solid #e5ebe6;
@@ -47,7 +104,8 @@
 
 .community-form h3 {
   color: #173f35;
-  margin-bottom: 8px;
+  font-size: 17px;
+  margin: 0 0 8px;
 }
 
 .community-form label {
@@ -59,17 +117,20 @@
 .community-form input,
 .community-form textarea {
   width: 100%;
+  min-width: 0;
   padding: 12px;
   border: 1px solid #dce4de;
   border-radius: 8px;
   font: inherit;
   font-size: 14px;
   outline: none;
+  background: #fff;
 }
 
 .community-form input:focus,
 .community-form textarea:focus {
   border-color: #39765c;
+  box-shadow: 0 0 0 2px rgba(57, 118, 92, 0.1);
 }
 
 .community-form textarea {
@@ -80,36 +141,36 @@
 .community-form-actions {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: 8px;
 }
 
-.cancel-button {
-  background: #f0f2f0;
-  color: #40554a;
-  border: none;
-  padding: 12px 18px;
-  border-radius: 8px;
-  cursor: pointer;
-}
+/* Communities Table Container */
 
 .communities-table-container {
+  width: 100%;
+  min-width: 0;
   background: white;
   border: 1px solid #e5ebe6;
   border-radius: 12px;
-  overflow-x: auto;
+  overflow: hidden;
 }
 
 .communities-table-heading {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
   padding: 22px 24px;
   border-bottom: 1px solid #edf0ed;
 }
 
 .communities-table-heading h3 {
   color: #173f35;
+  font-size: 16px;
+  margin: 0;
 }
 
 .communities-table-heading span {
@@ -117,8 +178,23 @@
   font-size: 13px;
 }
 
+/* Table Scrolling */
+
+.communities-table-wrapper {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.communities-table-wrapper:focus-visible {
+  outline: 2px solid #39765c;
+  outline-offset: -2px;
+}
+
 .communities-table {
   width: 100%;
+  min-width: 650px;
   border-collapse: collapse;
   text-align: left;
 }
@@ -128,12 +204,14 @@
   padding: 16px 24px;
   border-bottom: 1px solid #edf0ed;
   font-size: 14px;
+  vertical-align: middle;
 }
 
 .communities-table th {
   background: #f8faf8;
   color: #68756e;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .communities-table td {
@@ -144,45 +222,40 @@
   border-bottom: none;
 }
 
-.communities-message {
-  padding: 28px 24px;
-  color: #777;
-  font-size: 14px;
+.communities-table tbody tr:hover {
+  background: #fafcfb;
 }
 
-.communities-error {
-  background: #fff0f0;
-  color: #b42318;
-  padding: 12px 16px;
-  border-radius: 8px;
-  margin-bottom: 20px;
+.community-name-cell {
+  font-weight: 600;
+  min-width: 170px;
 }
 
-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.community-address-cell {
+  min-width: 250px;
+  max-width: 400px;
+  overflow-wrap: anywhere;
 }
 
-@media (max-width: 600px) {
-  .communities-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-}
+/* Edit and Delete Actions */
 
 .community-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
 .edit-community-btn,
 .delete-community-btn {
+  min-height: 34px;
   padding: 7px 12px;
   border: none;
   border-radius: 5px;
   cursor: pointer;
+  font-size: 12px;
   font-weight: 500;
+  transition: background 0.2s ease;
 }
 
 .edit-community-btn {
@@ -201,4 +274,172 @@ button:disabled {
 
 .delete-community-btn:hover {
   background: #f8d4d4;
+}
+
+/* Loading and Empty States */
+
+.communities-message {
+  padding: 28px 24px;
+  color: #777;
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+  margin: 0;
+}
+
+.communities-message p {
+  margin: 0;
+}
+
+.communities-message span {
+  color: #999;
+  font-size: 12px;
+}
+
+/* =====================================
+   TABLET
+===================================== */
+
+@media (max-width: 768px) {
+  .communities-header {
+    margin-bottom: 22px;
+  }
+
+  .communities-header h2 {
+    font-size: 22px;
+  }
+
+  .community-form {
+    padding: 20px;
+  }
+
+  .communities-table-heading {
+    padding: 18px 20px;
+  }
+
+  .communities-table th,
+  .communities-table td {
+    padding: 14px 18px;
+  }
+}
+
+/* =====================================
+   MOBILE
+===================================== */
+
+@media (max-width: 600px) {
+  .communities-header {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .communities-header h2 {
+    font-size: 20px;
+  }
+
+  .communities-header p {
+    font-size: 13px;
+  }
+
+  .add-community-button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .community-form {
+    padding: 16px;
+    gap: 11px;
+  }
+
+  .community-form h3 {
+    font-size: 16px;
+  }
+
+  .community-form input,
+  .community-form textarea {
+    font-size: 14px;
+    padding: 11px;
+  }
+
+  .community-form-actions {
+    flex-direction: column-reverse;
+    gap: 9px;
+  }
+
+  .community-form-actions button {
+    width: 100%;
+    min-height: 42px;
+  }
+
+  .communities-table-container {
+    border-radius: 10px;
+  }
+
+  .communities-table-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 16px;
+    gap: 6px;
+  }
+
+  .communities-table-heading h3 {
+    font-size: 15px;
+  }
+
+  .communities-table-heading span {
+    font-size: 12px;
+  }
+
+  .communities-table {
+    min-width: 620px;
+  }
+
+  .communities-table th,
+  .communities-table td {
+    padding: 13px 14px;
+    font-size: 12px;
+  }
+
+  .community-actions {
+    gap: 7px;
+  }
+
+  .edit-community-btn,
+  .delete-community-btn {
+    min-height: 36px;
+    padding: 8px 11px;
+  }
+
+  .communities-message {
+    padding: 24px 14px;
+    font-size: 13px;
+  }
+}
+
+/* =====================================
+   SMALL MOBILE
+===================================== */
+
+@media (max-width: 360px) {
+  .communities-header h2 {
+    font-size: 18px;
+  }
+
+  .community-form {
+    padding: 13px;
+  }
+
+  .communities-table-heading {
+    padding: 14px;
+  }
+
+  .communities-table {
+    min-width: 590px;
+  }
+
+  .communities-table th,
+  .communities-table td {
+    padding: 12px;
+  }
 }

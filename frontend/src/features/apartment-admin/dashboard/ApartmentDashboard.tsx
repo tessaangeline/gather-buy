@@ -1,6 +1,9 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import axios from "axios";
+import { toast } from "sonner";
+
 import DashboardLayout from "../../../components/layout/DashboardLayout";
 import api from "../../../services/api";
 import "./ApartmentDashboard.css";
@@ -19,26 +22,35 @@ interface ResidentStats {
   inactive: number;
 }
 
+function getErrorMessage(error: unknown): string {
+  if (axios.isAxiosError(error)) {
+    const detail = error.response?.data?.detail;
+
+    if (typeof detail === "string") {
+      return detail;
+    }
+  }
+
+  return "Unable to load community information. Please try again.";
+}
+
 function ApartmentDashboard() {
   const [residents, setResidents] = useState<Resident[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
 
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
         setLoading(true);
-        setError("");
 
         const response = await api.get("/users/residents");
         setResidents(response.data);
-      } catch (err: any) {
-        console.error("Apartment dashboard loading failed:", err);
+      } catch (error: unknown) {
+        console.error("Apartment dashboard loading failed:", error);
 
-        setError(
-          err.response?.data?.detail ||
-          "Unable to load community information. Please try again."
-        );
+        toast.error(getErrorMessage(error), {
+          id: "apartment-dashboard-load-error",
+        });
       } finally {
         setLoading(false);
       }
@@ -83,7 +95,7 @@ function ApartmentDashboard() {
     <DashboardLayout title="Dashboard">
       <div className="apartment-dashboard">
         <div className="apartment-dashboard-header">
-          <div>
+          <div className="apartment-dashboard-heading">
             <h2>Community Overview</h2>
             <p>
               Manage residents and monitor your community on Gather Buy.
@@ -98,18 +110,9 @@ function ApartmentDashboard() {
           </Link>
         </div>
 
-        {error && (
-          <div className="apartment-dashboard-error">
-            {error}
-          </div>
-        )}
-
         <section className="apartment-stats-grid">
           {statCards.map((card) => (
-            <div
-              className="apartment-stat-card"
-              key={card.title}
-            >
+            <div className="apartment-stat-card" key={card.title}>
               <div className="apartment-stat-top">
                 <span>{card.title}</span>
                 <span className={`apartment-stat-icon ${card.className}`}>
@@ -136,25 +139,24 @@ function ApartmentDashboard() {
           </div>
 
           {loading ? (
-            <div className="apartment-dashboard-empty">
+            <div className="apartment-dashboard-empty" role="status">
               Loading residents...
-            </div>
-          ) : error ? (
-            <div className="apartment-dashboard-empty">
-              Resident information could not be loaded.
             </div>
           ) : recentResidents.length === 0 ? (
             <div className="apartment-dashboard-empty">
               <h3>No residents yet</h3>
-              <p>
-                Start by adding residents to your community.
-              </p>
+              <p>Start by adding residents to your community.</p>
               <Link to="/apartment-admin/residents">
                 Add Residents →
               </Link>
             </div>
           ) : (
-            <div className="apartment-table-wrapper">
+            <div
+              className="apartment-table-wrapper"
+              role="region"
+              aria-label="Recent residents"
+              tabIndex={0}
+            >
               <table className="apartment-residents-table">
                 <thead>
                   <tr>

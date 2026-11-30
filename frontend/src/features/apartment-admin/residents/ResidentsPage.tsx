@@ -1,5 +1,8 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import axios from "axios";
+import { toast } from "sonner";
+
 import DashboardLayout from "../../../components/layout/DashboardLayout";
 import {
   getResidents,
@@ -8,6 +11,7 @@ import {
   updateResidentStatus,
   type Resident,
 } from "./residentService";
+
 import "./ResidentsPage.css";
 
 type StatusFilter = "ALL" | "ACTIVE" | "INACTIVE";
@@ -27,12 +31,39 @@ const emptyForm: ResidentForm = {
   flat_number: "",
 };
 
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (axios.isAxiosError(error)) {
+    const detail = error.response?.data?.detail;
+
+    if (typeof detail === "string") {
+      return detail;
+    }
+
+    if (Array.isArray(detail)) {
+      return (
+        detail
+          .map((item: { msg?: string }) => item.msg)
+          .filter(Boolean)
+          .join(", ") || fallback
+      );
+    }
+
+    if (typeof error.response?.data?.message === "string") {
+      return error.response.data.message;
+    }
+
+    if (!error.response) {
+      return "Unable to connect to the server. Please check your connection.";
+    }
+  }
+
+  return fallback;
+}
+
 function ResidentsPage() {
   const [residents, setResidents] = useState<Resident[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
@@ -46,12 +77,16 @@ function ResidentsPage() {
   const fetchResidents = async () => {
     try {
       setLoading(true);
-      setError("");
 
       const data = await getResidents();
       setResidents(data);
-    } catch (err: any) {
-      setError(err.response?.data?.detail || "Unable to load residents.");
+    } catch (error: unknown) {
+      console.error("Failed to fetch residents:", error);
+
+      toast.error(
+        getErrorMessage(error, "Unable to load residents. Please try again."),
+        { id: "fetch-residents-error" }
+      );
     } finally {
       setLoading(false);
     }
@@ -92,15 +127,13 @@ function ResidentsPage() {
       });
   }, [residents, search, statusFilter, sortBy]);
 
-  const activeCount = residents.filter((r) => r.is_active).length;
+  const activeCount = residents.filter((resident) => resident.is_active).length;
   const inactiveCount = residents.length - activeCount;
 
   // Open Add Resident modal
   const openAddModal = () => {
     setEditingResident(null);
     setForm(emptyForm);
-    setError("");
-    setSuccess("");
     setShowModal(true);
   };
 
@@ -115,8 +148,6 @@ function ResidentsPage() {
       flat_number: resident.flat_number || "",
     });
 
-    setError("");
-    setSuccess("");
     setShowModal(true);
   };
 
@@ -127,27 +158,23 @@ function ResidentsPage() {
     setShowModal(false);
     setEditingResident(null);
     setForm(emptyForm);
-    setError("");
   };
 
   // Create or update resident
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    setError("");
-    setSuccess("");
-
     if (
       !form.full_name.trim() ||
       !form.email.trim() ||
       !form.flat_number.trim()
     ) {
-      setError("Please fill in all required fields.");
+      toast.error("Please fill in all required fields.");
       return;
     }
 
     if (!editingResident && form.password.length < 8) {
-      setError("Password must contain at least 8 characters.");
+      toast.error("Password must contain at least 8 characters.");
       return;
     }
 
@@ -161,7 +188,7 @@ function ResidentsPage() {
           flat_number: form.flat_number.trim(),
         });
 
-        setSuccess("Resident details updated successfully.");
+        toast.success("Resident details updated successfully.");
       } else {
         await createResident({
           full_name: form.full_name.trim(),
@@ -171,18 +198,19 @@ function ResidentsPage() {
           flat_number: form.flat_number.trim(),
         });
 
-        setSuccess("Resident added successfully.");
+        toast.success("Resident added successfully.");
       }
-
-      await fetchResidents();
 
       setShowModal(false);
       setEditingResident(null);
       setForm(emptyForm);
-    } catch (err: any) {
-      setError(
-        err.response?.data?.detail ||
-          "Something went wrong. Please try again."
+
+      await fetchResidents();
+    } catch (error: unknown) {
+      console.error("Resident save failed:", error);
+
+      toast.error(
+        getErrorMessage(error, "Something went wrong. Please try again.")
       );
     } finally {
       setSaving(false);
@@ -202,18 +230,18 @@ function ResidentsPage() {
     }
 
     try {
-      setError("");
-      setSuccess("");
-
       await updateResidentStatus(resident.id, !resident.is_active);
 
-      setSuccess(`Resident ${action}d successfully.`);
+      toast.success(
+        `Resident ${action === "activate" ? "activated" : "deactivated"} successfully.`
+      );
 
       await fetchResidents();
-    } catch (err: any) {
-      setError(
-        err.response?.data?.detail ||
-          "Unable to update resident status."
+    } catch (error: unknown) {
+      console.error("Resident status update failed:", error);
+
+      toast.error(
+        getErrorMessage(error, "Unable to update resident status.")
       );
     }
   };
@@ -221,15 +249,15 @@ function ResidentsPage() {
   return (
     <DashboardLayout title="Residents">
       <div className="residents-page">
-
         {/* Page Header */}
         <div className="residents-header">
-          <div>
+          <div className="residents-header-content">
             <h1>Residents Management</h1>
             <p>Manage residents in your community.</p>
           </div>
 
           <button
+            type="button"
             className="add-resident-btn"
             onClick={openAddModal}
           >
@@ -241,45 +269,38 @@ function ResidentsPage() {
         <div className="resident-stats">
           <div className="resident-stat-card">
             <span>Total Residents</span>
-            <strong>{residents.length}</strong>
+            <strong>{loading ? "..." : residents.length}</strong>
           </div>
 
           <div className="resident-stat-card">
             <span>Active Residents</span>
-            <strong>{activeCount}</strong>
+            <strong>{loading ? "..." : activeCount}</strong>
           </div>
 
           <div className="resident-stat-card">
             <span>Inactive Residents</span>
-            <strong>{inactiveCount}</strong>
+            <strong>{loading ? "..." : inactiveCount}</strong>
           </div>
         </div>
 
-        {success && (
-          <div className="residents-success">{success}</div>
-        )}
-
-        {error && !showModal && (
-          <div className="residents-error">{error}</div>
-        )}
-
         {/* Residents Table */}
         <div className="residents-table-card">
-
           {/* Search, Filter and Sort */}
           <div className="residents-toolbar">
             <input
               type="text"
               placeholder="Search by name, email or flat..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(event) => setSearch(event.target.value)}
+              aria-label="Search residents"
             />
 
             <select
               value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(e.target.value as StatusFilter)
+              onChange={(event) =>
+                setStatusFilter(event.target.value as StatusFilter)
               }
+              aria-label="Filter residents by status"
             >
               <option value="ALL">All Residents</option>
               <option value="ACTIVE">Active</option>
@@ -288,9 +309,10 @@ function ResidentsPage() {
 
             <select
               value={sortBy}
-              onChange={(e) =>
-                setSortBy(e.target.value as SortOption)
+              onChange={(event) =>
+                setSortBy(event.target.value as SortOption)
               }
+              aria-label="Sort residents"
             >
               <option value="NAME">Sort: Name (A–Z)</option>
               <option value="FLAT">Sort: Flat Number</option>
@@ -299,7 +321,7 @@ function ResidentsPage() {
 
           {/* Loading and Empty States */}
           {loading ? (
-            <div className="residents-message">
+            <div className="residents-message" role="status">
               Loading residents...
             </div>
           ) : filteredResidents.length === 0 ? (
@@ -309,7 +331,12 @@ function ResidentsPage() {
                 : "No residents match your search."}
             </div>
           ) : (
-            <div className="residents-table-wrapper">
+            <div
+              className="residents-table-wrapper"
+              role="region"
+              aria-label="Residents list"
+              tabIndex={0}
+            >
               <table className="residents-table">
                 <thead>
                   <tr>
@@ -335,39 +362,35 @@ function ResidentsPage() {
                       <td>
                         <span
                           className={`resident-status ${
-                            resident.is_active
-                              ? "active"
-                              : "inactive"
+                            resident.is_active ? "active" : "inactive"
                           }`}
                         >
-                          {resident.is_active
-                            ? "Active"
-                            : "Inactive"}
+                          {resident.is_active ? "Active" : "Inactive"}
                         </span>
                       </td>
 
                       <td>
-                        <button
-                          className="resident-action-btn"
-                          onClick={() => openEditModal(resident)}
-                        >
-                          Edit
-                        </button>
+                        <div className="resident-actions">
+                          <button
+                            type="button"
+                            className="resident-action-btn"
+                            onClick={() => openEditModal(resident)}
+                          >
+                            Edit
+                          </button>
 
-                        <button
-                          className={`resident-action-btn ${
-                            resident.is_active
-                              ? "deactivate-btn"
-                              : "activate-btn"
-                          }`}
-                          onClick={() =>
-                            handleStatusChange(resident)
-                          }
-                        >
-                          {resident.is_active
-                            ? "Deactivate"
-                            : "Activate"}
-                        </button>
+                          <button
+                            type="button"
+                            className={`resident-action-btn ${
+                              resident.is_active
+                                ? "deactivate-btn"
+                                : "activate-btn"
+                            }`}
+                            onClick={() => handleStatusChange(resident)}
+                          >
+                            {resident.is_active ? "Deactivate" : "Activate"}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -385,14 +408,15 @@ function ResidentsPage() {
           >
             <div
               className="resident-modal"
-              onClick={(e) => e.stopPropagation()}
+              onClick={(event) => event.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="resident-modal-title"
             >
               <div className="resident-modal-header">
                 <div>
-                  <h2>
-                    {editingResident
-                      ? "Edit Resident"
-                      : "Add Resident"}
+                  <h2 id="resident-modal-title">
+                    {editingResident ? "Edit Resident" : "Add Resident"}
                   </h2>
 
                   <p>
@@ -403,39 +427,41 @@ function ResidentsPage() {
                 </div>
 
                 <button
+                  type="button"
                   className="modal-close-btn"
                   onClick={closeModal}
-                  type="button"
+                  disabled={saving}
+                  aria-label="Close modal"
                 >
                   ×
                 </button>
               </div>
 
               <form onSubmit={handleSubmit}>
-                <label>Full Name *</label>
-
+                <label htmlFor="resident-full-name">Full Name *</label>
                 <input
+                  id="resident-full-name"
                   type="text"
                   value={form.full_name}
-                  onChange={(e) =>
+                  onChange={(event) =>
                     setForm({
                       ...form,
-                      full_name: e.target.value,
+                      full_name: event.target.value,
                     })
                   }
                   placeholder="Enter full name"
                   required
                 />
 
-                <label>Email Address *</label>
-
+                <label htmlFor="resident-email">Email Address *</label>
                 <input
+                  id="resident-email"
                   type="email"
                   value={form.email}
-                  onChange={(e) =>
+                  onChange={(event) =>
                     setForm({
                       ...form,
-                      email: e.target.value,
+                      email: event.target.value,
                     })
                   }
                   placeholder="Enter email address"
@@ -444,15 +470,15 @@ function ResidentsPage() {
 
                 {!editingResident && (
                   <>
-                    <label>Password *</label>
-
+                    <label htmlFor="resident-password">Password *</label>
                     <input
+                      id="resident-password"
                       type="password"
                       value={form.password}
-                      onChange={(e) =>
+                      onChange={(event) =>
                         setForm({
                           ...form,
-                          password: e.target.value,
+                          password: event.target.value,
                         })
                       }
                       placeholder="Minimum 8 characters"
@@ -462,26 +488,20 @@ function ResidentsPage() {
                   </>
                 )}
 
-                <label>Flat Number *</label>
-
+                <label htmlFor="resident-flat-number">Flat Number *</label>
                 <input
+                  id="resident-flat-number"
                   type="text"
                   value={form.flat_number}
-                  onChange={(e) =>
+                  onChange={(event) =>
                     setForm({
                       ...form,
-                      flat_number: e.target.value,
+                      flat_number: event.target.value,
                     })
                   }
                   placeholder="e.g. A-204"
                   required
                 />
-
-                {error && (
-                  <div className="residents-error modal-error">
-                    {error}
-                  </div>
-                )}
 
                 <div className="resident-modal-actions">
                   <button
@@ -501,8 +521,8 @@ function ResidentsPage() {
                     {saving
                       ? "Saving..."
                       : editingResident
-                      ? "Save Changes"
-                      : "Create Resident"}
+                        ? "Save Changes"
+                        : "Create Resident"}
                   </button>
                 </div>
               </form>

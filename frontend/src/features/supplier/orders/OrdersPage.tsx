@@ -1,5 +1,8 @@
 
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import axios from "axios";
+
 import DashboardLayout from "../../../components/layout/DashboardLayout";
 
 import {
@@ -16,11 +19,9 @@ import type {
 
 import "./OrdersPage.css";
 
-
 const PAGE_SIZE = 10;
 
-
-// Format timestamps using Indian Standard Time
+// Format timestamps using Indian Standard Time.
 const formatCycleDate = (date: string) => {
   return new Intl.DateTimeFormat("en-IN", {
     timeZone: "Asia/Kolkata",
@@ -33,21 +34,37 @@ const formatCycleDate = (date: string) => {
   }).format(new Date(date));
 };
 
-
-// Display a readable cycle range
-const formatCycleRange = (
-  cycleStart: string,
-  cycleEnd: string
-) => {
+// Display a readable cycle range.
+const formatCycleRange = (cycleStart: string, cycleEnd: string) => {
   return `${formatCycleDate(cycleStart)} - ${formatCycleDate(cycleEnd)}`;
 };
 
-
-// Check whether a cycle has closed
+// Check whether a cycle has closed.
 const isCycleClosed = (cycleEnd: string) => {
   return new Date(cycleEnd).getTime() <= Date.now();
 };
 
+const getErrorMessage = (error: unknown, fallback: string): string => {
+  if (axios.isAxiosError(error)) {
+    const detail = error.response?.data?.detail;
+
+    if (typeof detail === "string") {
+      return detail;
+    }
+
+    if (Array.isArray(detail)) {
+      return detail
+        .map((item: { msg?: string }) => item.msg || "Invalid data")
+        .join(", ");
+    }
+
+    if (!error.response) {
+      return "Unable to connect to the server. Please try again.";
+    }
+  }
+
+  return fallback;
+};
 
 function OrdersPage() {
   const [cycles, setCycles] = useState<BulkOrderCycle[]>([]);
@@ -57,9 +74,6 @@ function OrdersPage() {
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
 
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-
   // Pagination
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
@@ -67,177 +81,130 @@ function OrdersPage() {
   // Sorting
   const [sortBy, setSortBy] = useState("newest");
 
+  const [selectedCommunityName, setSelectedCommunityName] = useState("");
 
-  // -----------------------------------------
-  // FETCH BULK ORDER CYCLES
-  // -----------------------------------------
-
+  // Fetch bulk order cycles.
   const fetchCycles = async () => {
     try {
       setLoading(true);
-      setError("");
 
-      const data = await getBulkOrderCycles(
-        page,
-        PAGE_SIZE,
-        sortBy
-      );
+      const data = await getBulkOrderCycles(page, PAGE_SIZE, sortBy);
 
       setCycles(data.items);
       setTotalPages(data.total_pages);
-
-    } catch (err: any) {
-      setError(
-        err.response?.data?.detail ||
-        "Failed to fetch order cycles."
+    } catch (error: unknown) {
+      toast.error(
+        getErrorMessage(error, "Failed to fetch order cycles.")
       );
     } finally {
       setLoading(false);
     }
   };
 
-
   useEffect(() => {
     fetchCycles();
   }, [page, sortBy]);
 
-
-  // -----------------------------------------
-  // VIEW COMMUNITY BULK ORDERS
-  // -----------------------------------------
-
+  // View community bulk orders.
   const viewOrders = async (
     communityId: number,
-    cycleStart: string
+    cycleStart: string,
+    communityName: string
   ) => {
     try {
       setDetailsLoading(true);
-      setError("");
-      setMessage("");
+      setSelectedCommunityName(communityName);
 
-      const data = await getBulkOrders(
-        communityId,
-        cycleStart
-      );
-
+      const data = await getBulkOrders(communityId, cycleStart);
       setBulkOrder(data);
-
-    } catch (err: any) {
-      setError(
-        err.response?.data?.detail ||
-        "Failed to fetch bulk orders."
+    } catch (error: unknown) {
+      toast.error(
+        getErrorMessage(error, "Failed to fetch bulk orders.")
       );
-
       setBulkOrder(null);
-
     } finally {
       setDetailsLoading(false);
     }
   };
 
+  // Settlement and dispatch actions.
+  const handleAction = async (action: "settle" | "dispatch") => {
+    if (!bulkOrder || actionLoading) return;
 
-  // -----------------------------------------
-  // SETTLEMENT / DISPATCH ACTIONS
-  // -----------------------------------------
-
-  const handleAction = async (
-    action: "settle" | "dispatch"
-  ) => {
-    if (!bulkOrder) return;
-
-    const cycleClosed = isCycleClosed(
-      bulkOrder.cycle_end
-    );
+    const cycleClosed = isCycleClosed(bulkOrder.cycle_end);
 
     if (!cycleClosed) {
-      setError(
-        "This order cycle is still active."
-      );
+      toast.error("This order cycle is still active.");
       return;
     }
 
-    if (
-      action === "settle" &&
-      bulkOrder.status !== "PENDING"
-    ) {
-      setError(
-        "Only pending bulk orders can be settled."
-      );
+    if (action === "settle" && bulkOrder.status !== "PENDING") {
+      toast.error("Only pending bulk orders can be settled.");
       return;
     }
 
-    if (
-      action === "dispatch" &&
-      bulkOrder.status !== "CONFIRMED"
-    ) {
-      setError(
-        "Only confirmed bulk orders can be dispatched."
-      );
+    if (action === "dispatch" && bulkOrder.status !== "CONFIRMED") {
+      toast.error("Only confirmed bulk orders can be dispatched.");
       return;
     }
 
     try {
       setActionLoading(true);
-      setError("");
-      setMessage("");
 
-      let response;
+      const response =
+        action === "settle"
+          ? await settleBulkOrder(
+              bulkOrder.community_id,
+              bulkOrder.cycle_start
+            )
+          : await dispatchBulkOrder(
+              bulkOrder.community_id,
+              bulkOrder.cycle_start
+            );
 
-      if (action === "settle") {
-        response = await settleBulkOrder(
+      toast.success(
+        response?.message ||
+          (action === "settle"
+            ? "Bulk order settled successfully."
+            : "Bulk order dispatched successfully.")
+      );
+
+      // Refresh the selected bulk order.
+      try {
+        const updatedOrder = await getBulkOrders(
           bulkOrder.community_id,
           bulkOrder.cycle_start
         );
-      } else {
-        response = await dispatchBulkOrder(
-          bulkOrder.community_id,
-          bulkOrder.cycle_start
+
+        setBulkOrder(updatedOrder);
+      } catch (refreshError: unknown) {
+        toast.error(
+          getErrorMessage(
+            refreshError,
+            "The action succeeded, but the order details could not be refreshed."
+          )
         );
       }
 
-      setMessage(
-        response.message ||
-        "Action completed successfully."
-      );
-
-      // Refresh the selected bulk order
-      const updatedOrder = await getBulkOrders(
-        bulkOrder.community_id,
-        bulkOrder.cycle_start
-      );
-
-      setBulkOrder(updatedOrder);
-
-      // Refresh the cycle list
+      // Refresh the order cycle list.
       await fetchCycles();
-
-    } catch (err: any) {
-      setError(
-        err.response?.data?.detail ||
-        "Unable to process bulk order."
+    } catch (error: unknown) {
+      toast.error(
+        getErrorMessage(error, "Unable to process bulk order.")
       );
     } finally {
       setActionLoading(false);
     }
   };
 
-
-  // -----------------------------------------
-  // SELECTED CYCLE DETAILS
-  // -----------------------------------------
-
   const selectedCycleClosed = bulkOrder
     ? isCycleClosed(bulkOrder.cycle_end)
     : false;
 
-
   return (
     <DashboardLayout title="Bulk Orders">
-
       <div className="orders-page">
-
-        {/* PAGE HEADER */}
-
+        {/* Page Header */}
         <div className="orders-page-header">
           <div>
             <h2>Community Bulk Orders</h2>
@@ -247,92 +214,49 @@ function OrdersPage() {
           </div>
         </div>
 
-
-        {/* FEEDBACK MESSAGES */}
-
-        {error && (
-          <div className="orders-error">
-            {error}
-          </div>
-        )}
-
-        {message && (
-          <div className="orders-success">
-            {message}
-          </div>
-        )}
-
-
-        {/* ORDER CYCLES */}
-
-        <div className="bulk-order-card">
-
+        {/* Order Cycles */}
+        <section className="bulk-order-card">
           <div className="cycles-section-header">
-
             <div>
               <h3>Order Cycles</h3>
-              <p>
-                Manage bulk orders from your communities.
-              </p>
+              <p>Manage bulk orders from your communities.</p>
             </div>
 
             <div className="cycles-header-actions">
-
               <span className="cycles-count">
                 {cycles.length} Cycles
               </span>
 
               <select
                 value={sortBy}
-                onChange={(e) => {
-                  setSortBy(e.target.value);
+                onChange={(event) => {
+                  setSortBy(event.target.value);
                   setPage(1);
                 }}
                 aria-label="Sort order cycles"
               >
                 <option value="newest">Newest First</option>
                 <option value="oldest">Oldest First</option>
-                <option value="community_asc">
-                  Community A-Z
-                </option>
-                <option value="community_desc">
-                  Community Z-A
-                </option>
-                <option value="most_orders">
-                  Most Orders
-                </option>
-                <option value="fewest_orders">
-                  Fewest Orders
-                </option>
+                <option value="community_asc">Community A-Z</option>
+                <option value="community_desc">Community Z-A</option>
+                <option value="most_orders">Most Orders</option>
+                <option value="fewest_orders">Fewest Orders</option>
               </select>
-
             </div>
           </div>
 
-
           {loading ? (
-
-            <p>Loading order cycles...</p>
-
+            <p className="orders-loading">Loading order cycles...</p>
           ) : cycles.length === 0 ? (
-
-            <p className="orders-empty">
-              No bulk orders found.
-            </p>
-
+            <p className="orders-empty">No bulk orders found.</p>
           ) : (
-
             <div className="order-cycle-list">
-
               {cycles.map((cycle) => {
-
                 const isSelected =
                   bulkOrder?.community_id === cycle.community_id &&
                   bulkOrder?.cycle_start === cycle.cycle_start;
 
-                const cycleClosed = isCycleClosed(
-                  cycle.cycle_end
-                );
+                const cycleClosed = isCycleClosed(cycle.cycle_end);
 
                 return (
                   <div
@@ -341,19 +265,12 @@ function OrdersPage() {
                     }`}
                     key={`${cycle.community_id}-${cycle.cycle_start}`}
                   >
-
                     <div className="order-cycle-info">
-
                       <div className="cycle-community">
-
-                        <div className="community-icon">
-                          ⌂
-                        </div>
+                        <div className="community-icon">⌂</div>
 
                         <div>
-                          <strong>
-                            {cycle.community_name}
-                          </strong>
+                          <strong>{cycle.community_name}</strong>
 
                           <span className="cycle-date">
                             {formatCycleRange(
@@ -362,33 +279,20 @@ function OrdersPage() {
                             )}
                           </span>
                         </div>
-
                       </div>
-
 
                       <div className="cycle-meta">
-
                         <span>
-                          <strong>
-                            {cycle.total_orders}
-                          </strong>{" "}
-                          Orders
+                          <strong>{cycle.total_orders}</strong> Orders
                         </span>
 
                         <span>
-                          <strong>
-                            {cycle.total_residents}
-                          </strong>{" "}
-                          Residents
+                          <strong>{cycle.total_residents}</strong> Residents
                         </span>
-
                       </div>
-
                     </div>
 
-
                     <div className="order-cycle-actions">
-
                       <span
                         className={`order-status ${cycle.status.toLowerCase()}`}
                       >
@@ -396,45 +300,37 @@ function OrdersPage() {
                       </span>
 
                       {!cycleClosed && (
-                        <span className="cycle-date">
-                          Active
-                        </span>
+                        <span className="cycle-date">Active</span>
                       )}
 
                       <button
+                        type="button"
                         className="orders-search-button"
                         onClick={() =>
                           viewOrders(
                             cycle.community_id,
-                            cycle.cycle_start
+                            cycle.cycle_start,
+                            cycle.community_name
                           )
                         }
                         disabled={detailsLoading}
                       >
-                        View
+                        {detailsLoading && isSelected ? "Loading..." : "View"}
                       </button>
-
                     </div>
-
                   </div>
                 );
               })}
-
             </div>
           )}
 
-
-          {/* PAGINATION */}
-
+          {/* Pagination */}
           {!loading && totalPages > 1 && (
-
             <div className="cycle-pagination">
-
               <button
+                type="button"
                 onClick={() =>
-                  setPage((previous) =>
-                    Math.max(1, previous - 1)
-                  )
+                  setPage((previous) => Math.max(1, previous - 1))
                 }
                 disabled={page === 1}
               >
@@ -446,6 +342,7 @@ function OrdersPage() {
               </span>
 
               <button
+                type="button"
                 onClick={() =>
                   setPage((previous) =>
                     Math.min(totalPages, previous + 1)
@@ -455,31 +352,20 @@ function OrdersPage() {
               >
                 Next
               </button>
-
             </div>
           )}
+        </section>
 
-        </div>
-
-
-        {/* SELECTED BULK ORDER DETAILS */}
-
+        {/* Selected Bulk Order Details */}
         {detailsLoading && (
-          <p>Loading selected order...</p>
+          <p className="orders-loading">Loading selected order...</p>
         )}
 
-
         {bulkOrder && !detailsLoading && (
-
-          <div className="bulk-order-card">
-
+          <section className="bulk-order-card">
             <div className="bulk-order-header">
-
               <div>
-
-                <h3>
-                  Community #{bulkOrder.community_id}
-                </h3>
+                <h3>{selectedCommunityName}</h3>
 
                 <p>
                   {formatCycleRange(
@@ -493,22 +379,16 @@ function OrdersPage() {
                 >
                   {bulkOrder.status}
                 </span>
-
               </div>
 
               <span className="bulk-order-count">
                 {bulkOrder.products.length} Products
               </span>
-
             </div>
 
-
-            {/* PRODUCT TABLE */}
-
+            {/* Product Table */}
             <div className="bulk-order-table-wrapper">
-
               <table className="bulk-order-table">
-
                 <thead>
                   <tr>
                     <th>Product</th>
@@ -520,87 +400,50 @@ function OrdersPage() {
                 </thead>
 
                 <tbody>
-
                   {bulkOrder.products.map((product) => (
-
                     <tr key={product.product_id}>
-
+                      <td>{product.product_name}</td>
+                      <td>{product.unit}</td>
                       <td>
-                        {product.product_name}
+                        ₹{Number(product.retail_price).toFixed(2)}
                       </td>
-
-                      <td>
-                        {product.unit}
-                      </td>
-
-                      <td>
-                        ₹{Number(
-                          product.retail_price
-                        ).toFixed(2)}
-                      </td>
-
-                      <td>
-                        {product.total_quantity}
-                      </td>
-
-                      <td>
-                        {product.resident_count}
-                      </td>
-
+                      <td>{product.total_quantity}</td>
+                      <td>{product.resident_count}</td>
                     </tr>
-
                   ))}
-
                 </tbody>
-
               </table>
-
             </div>
 
-
             {bulkOrder.products.length === 0 && (
-              <p className="orders-empty">
-                No products found.
-              </p>
+              <p className="orders-empty">No products found.</p>
             )}
 
-
-            {/* SETTLEMENT AND DISPATCH ACTIONS */}
-
+            {/* Settlement and Dispatch Actions */}
             <div className="bulk-order-actions">
-
               {bulkOrder.status === "PENDING" && (
-
                 selectedCycleClosed ? (
-
                   <button
+                    type="button"
                     className="confirm-button"
                     onClick={() => handleAction("settle")}
                     disabled={
-                      actionLoading ||
-                      bulkOrder.products.length === 0
+                      actionLoading || bulkOrder.products.length === 0
                     }
                   >
-                    {actionLoading
-                      ? "Settling..."
-                      : "Settle Bulk Order"}
+                    {actionLoading ? "Settling..." : "Settle Bulk Order"}
                   </button>
-
                 ) : (
-
                   <p className="orders-warning">
-                    This cycle is still active. Settlement
-                    will be available after 9 PM.
+                    This cycle is still active. Settlement will be available
+                    after 9 PM.
                   </p>
-
                 )
-
               )}
 
-
               {bulkOrder.status === "CONFIRMED" && (
-
                 <button
+                  type="button"
                   className="dispatch-button"
                   onClick={() => handleAction("dispatch")}
                   disabled={
@@ -609,39 +452,25 @@ function OrdersPage() {
                     !selectedCycleClosed
                   }
                 >
-                  {actionLoading
-                    ? "Processing..."
-                    : "Dispatch Bulk Order"}
+                  {actionLoading ? "Processing..." : "Dispatch Bulk Order"}
                 </button>
-
               )}
 
-
               {bulkOrder.status === "DISPATCHED" && (
-
                 <p className="orders-completed">
                   This bulk order has been dispatched.
                 </p>
-
               )}
-
 
               {bulkOrder.status === "MIXED" && (
-
                 <p className="orders-warning">
-                  Orders have different statuses.
-                  Please review them.
+                  Orders have different statuses. Please review them.
                 </p>
-
               )}
-
             </div>
-
-          </div>
+          </section>
         )}
-
       </div>
-
     </DashboardLayout>
   );
 }

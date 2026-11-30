@@ -1,15 +1,18 @@
 
 .supplier-dashboard {
+  width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 28px;
+  color: #234438;
 }
 
-/* Page header */
 .supplier-dashboard-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  min-width: 0;
 }
 
 .supplier-dashboard-header h2 {
@@ -27,8 +30,8 @@
   line-height: 1.5;
 }
 
-/* Dashboard sections */
 .supplier-dashboard-section {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 15px;
@@ -39,6 +42,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 12px;
+  min-width: 0;
 }
 
 .dashboard-section-heading h3 {
@@ -49,6 +53,7 @@
 }
 
 .dashboard-section-heading a {
+  flex-shrink: 0;
   color: #347653;
   text-decoration: none;
   font-size: 13px;
@@ -61,10 +66,17 @@
   text-decoration: underline;
 }
 
-/* Statistics grids */
+.dashboard-section-heading a:focus-visible,
+.dashboard-view-link:focus-visible {
+  outline: 2px solid #347653;
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
 .supplier-stats-grid {
   display: grid;
   gap: 16px;
+  min-width: 0;
 }
 
 .inventory-stats-grid {
@@ -75,7 +87,6 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-/* Statistic cards */
 .supplier-stat-card {
   display: flex;
   flex-direction: column;
@@ -124,7 +135,6 @@
   color: #168047;
 }
 
-/* Mixed status warning */
 .dashboard-mixed-note {
   display: flex;
   flex-direction: column;
@@ -147,9 +157,11 @@
   line-height: 1.5;
 }
 
-/* Recent orders table */
 .dashboard-table-wrapper {
+  width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   background: #ffffff;
   border: 1px solid #e8ece9;
   border-radius: 12px;
@@ -157,6 +169,7 @@
 
 .dashboard-orders-table {
   width: 100%;
+  min-width: 700px;
   border-collapse: collapse;
   text-align: left;
 }
@@ -191,7 +204,6 @@
   font-weight: 600;
 }
 
-/* Status badges */
 .dashboard-status {
   display: inline-flex;
   align-items: center;
@@ -228,7 +240,6 @@
   font-weight: 600;
 }
 
-/* Empty, loading and error states */
 .dashboard-empty {
   padding: 30px;
   background: #ffffff;
@@ -245,7 +256,6 @@
   font-size: 14px;
 }
 
-/* Responsive layout */
 @media (max-width: 1100px) {
   .bulk-order-stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -288,5 +298,19 @@
   .dashboard-orders-table th,
   .dashboard-orders-table td {
     padding: 12px;
+  }
+
+  .dashboard-empty {
+    padding: 22px 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .supplier-stat-card {
+    transition: none;
+  }
+
+  .supplier-stat-card:hover {
+    transform: none;
   }
 }

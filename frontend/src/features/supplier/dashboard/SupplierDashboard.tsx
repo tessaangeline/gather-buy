@@ -1,15 +1,16 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { toast } from "sonner";
+import axios from "axios";
+
 import DashboardLayout from "../../../components/layout/DashboardLayout";
 
 import { getProductStats } from "../products/productService";
 import type { ProductStats } from "../products/productService";
 
 import { getBulkOrderCycles } from "../orders/orderService";
-import type {
-  BulkOrderCycle,
-} from "../orders/orderService";
+import type { BulkOrderCycle } from "../orders/orderService";
 
 import "./SupplierDashboard.css";
 
@@ -22,17 +23,37 @@ function formatCycleDate(date: string) {
   }).format(new Date(date));
 }
 
+function getErrorMessage(error: unknown): string {
+  if (axios.isAxiosError(error)) {
+    const detail = error.response?.data?.detail;
+
+    if (typeof detail === "string") {
+      return detail;
+    }
+
+    if (Array.isArray(detail)) {
+      return detail
+        .map((item: { msg?: string }) => item.msg || "Invalid data")
+        .join(", ");
+    }
+
+    if (!error.response) {
+      return "Unable to connect to the server. Please try again.";
+    }
+  }
+
+  return "Failed to load dashboard information.";
+}
+
 function SupplierDashboard() {
   const [productStats, setProductStats] = useState<ProductStats | null>(null);
   const [cycles, setCycles] = useState<BulkOrderCycle[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
 
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
         setLoading(true);
-        setError("");
 
         const [products, orderCycles] = await Promise.all([
           getProductStats(),
@@ -40,14 +61,9 @@ function SupplierDashboard() {
         ]);
 
         setProductStats(products);
-
-        // The API now returns a paginated object.
         setCycles(orderCycles.items);
-      } catch (err: any) {
-        setError(
-          err.response?.data?.detail ||
-            "Failed to load dashboard information."
-        );
+      } catch (error: unknown) {
+        toast.error(getErrorMessage(error));
       } finally {
         setLoading(false);
       }
@@ -56,7 +72,6 @@ function SupplierDashboard() {
     fetchDashboardData();
   }, []);
 
-  // Calculate bulk order statistics from the cycles returned.
   const orderStats = {
     total: cycles.length,
     pending: cycles.filter((cycle) => cycle.status === "PENDING").length,
@@ -79,13 +94,10 @@ function SupplierDashboard() {
           </div>
         </div>
 
-        {error && <div className="orders-error">{error}</div>}
-
         {loading ? (
           <p className="dashboard-loading">Loading dashboard...</p>
         ) : (
           <>
-            {/* Inventory Overview */}
             <section className="supplier-dashboard-section">
               <div className="dashboard-section-heading">
                 <div>
@@ -123,7 +135,6 @@ function SupplierDashboard() {
               </div>
             </section>
 
-            {/* Bulk Order Overview */}
             <section className="supplier-dashboard-section">
               <div className="dashboard-section-heading">
                 <div>
@@ -181,7 +192,6 @@ function SupplierDashboard() {
               )}
             </section>
 
-            {/* Recent Bulk Orders */}
             <section className="supplier-dashboard-section">
               <div className="dashboard-section-heading">
                 <div>
