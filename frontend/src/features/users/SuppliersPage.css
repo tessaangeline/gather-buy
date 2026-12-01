@@ -488,3 +488,120 @@
     padding: 11px;
   }
 }
+
+
+/* =====================================
+   THREE-DOT ACTION MENU
+===================================== */
+
+.account-actions-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.account-action-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #40554a;
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.account-action-menu-trigger:hover {
+  background: #e8f1eb;
+  color: #245c40;
+}
+
+.account-action-menu-trigger:focus-visible {
+  outline: 2px solid #245c40;
+  outline-offset: 2px;
+}
+
+.account-action-menu-trigger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Dropdown */
+
+.account-action-menu {
+  display: flex;
+  flex-direction: column;
+  width: 210px;
+  padding: 7px;
+  background: white;
+  border: 1px solid #e5ebe6;
+  border-radius: 9px;
+  box-shadow: 0 8px 25px rgba(25, 55, 40, 0.16);
+}
+
+.account-action-menu-portal {
+  position: fixed;
+  z-index: 99999;
+}
+
+.account-action-menu button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #40554a;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.account-action-menu button span {
+  width: 17px;
+  text-align: center;
+  font-size: 15px;
+}
+
+.account-action-menu button:hover {
+  background: #f3f7f4;
+}
+
+.account-action-menu button.danger-action {
+  color: #b42318;
+}
+
+.account-action-menu button.danger-action:hover {
+  background: #fff0f0;
+}
+
+.account-action-menu button.success-action {
+  color: #267344;
+}
+
+.account-action-menu button.success-action:hover {
+  background: #e8f5ec;
+}
+
+.account-action-menu button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.account-action-menu-divider {
+  height: 1px;
+  margin: 5px 4px;
+  background: #edf0ed;
+}

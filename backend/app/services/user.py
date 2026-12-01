@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from decimal import Decimal
 
+from app.models.order import Order, OrderStatus
 from app.models.user import User, UserRole
 from app.repositories.user import (
     get_user_by_email, 
@@ -268,6 +269,7 @@ def edit_user_by_id(
         update_data=update_data
     )
 
+
 def change_user_status(
     db: Session,
     current_user: User,
@@ -304,17 +306,32 @@ def change_user_status(
                 "You can only manage Residents in your own community"
             )
 
+        # 3. Prevent deactivation if the resident has pending orders
+        if not is_active:
+            pending_order = db.query(Order).filter(
+                Order.resident_id == target_user.id,
+                Order.status != OrderStatus.DISPATCHED
+            ).first()
+
+            if pending_order:
+                raise PermissionError(
+                    "Cannot deactivate this resident because they have "
+                    "pending orders. All orders must be dispatched first."
+                )
+
     else:
         raise PermissionError(
             "You are not authorized to manage users"
         )
 
-    # 3. Update account status
+    # 4. Update account status
     return update_user_status(
         db=db,
         user=target_user,
         is_active=is_active
     )
+
+
 
 def delete_user_by_id(
     db: Session,
@@ -342,5 +359,21 @@ def delete_user_by_id(
             "Super Admin can only delete Apartment Admins and Suppliers"
         )
 
-    # 4. Delete the user
+    # 4. Prevent deleting an Apartment Admin if residents
+    # are still assigned to their community
+    if target_user.role == UserRole.APARTMENT_ADMIN:
+
+        residents = db.query(User).filter(
+            User.community_id == target_user.community_id,
+            User.role == UserRole.RESIDENT
+        ).first()
+
+        if residents:
+            raise ValueError(
+                "Cannot delete this Apartment Admin because residents "
+                "are still assigned to their community. Remove all "
+                "residents first."
+            )
+
+    # 5. Delete the user
     delete_user(db, target_user)

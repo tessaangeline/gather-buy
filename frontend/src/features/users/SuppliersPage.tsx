@@ -1,5 +1,12 @@
 
-import { useEffect, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+
+import { createPortal } from "react-dom";
 import axios from "axios";
 import { toast } from "sonner";
 
@@ -64,6 +71,16 @@ function SuppliersPage() {
   const [updatingStatusId, setUpdatingStatusId] = useState<number | null>(null);
   const [deletingSupplierId, setDeletingSupplierId] = useState<number | null>(null);
 
+  const [openActionMenu, setOpenActionMenu] = useState<number | null>(null);
+
+  const [actionMenuPosition, setActionMenuPosition] = useState({
+    top: 0,
+    left: 0,
+  });
+
+  const actionMenuRef = useRef<HTMLDivElement>(null);
+  const actionTriggerRef = useRef<HTMLButtonElement>(null);
+
   // Fetch existing Supplier accounts
   const fetchSuppliers = async () => {
     try {
@@ -86,6 +103,45 @@ function SuppliersPage() {
   useEffect(() => {
     fetchSuppliers();
   }, []);
+
+  useEffect(() => {
+    if (openActionMenu === null) return;
+
+    const handleOutsideClick = (event: PointerEvent) => {
+      const target = event.target as Node;
+
+      if (
+        actionMenuRef.current?.contains(target) ||
+        actionTriggerRef.current?.contains(target)
+      ) {
+        return;
+      }
+
+      setOpenActionMenu(null);
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenActionMenu(null);
+      }
+    };
+
+    const handleScroll = () => {
+      setOpenActionMenu(null);
+    };
+
+    document.addEventListener("pointerdown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    window.addEventListener("scroll", handleScroll, true);
+    window.addEventListener("resize", handleScroll);
+
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+      window.removeEventListener("scroll", handleScroll, true);
+      window.removeEventListener("resize", handleScroll);
+    };
+  }, [openActionMenu]);
 
   // Open or close the create form
   const handleAddSupplierClick = () => {
@@ -264,6 +320,45 @@ function SuppliersPage() {
   };
 
   const supplierExists = suppliers.length > 0;
+
+  const handleActionMenuToggle = (
+  event: React.MouseEvent<HTMLButtonElement>,
+  supplierId: number
+) => {
+  if (openActionMenu === supplierId) {
+    setOpenActionMenu(null);
+    return;
+  }
+
+  const rect = event.currentTarget.getBoundingClientRect();
+
+  const menuWidth = 210;
+  const menuHeight = 155;
+  const spacing = 8;
+
+  const spaceBelow = window.innerHeight - rect.bottom;
+
+  const openUpwards =
+    spaceBelow < menuHeight + spacing &&
+    rect.top > menuHeight + spacing;
+
+  const top = openUpwards
+    ? rect.top - menuHeight - spacing
+    : rect.bottom + spacing;
+
+  const left = Math.max(
+    8,
+    Math.min(
+      rect.right - menuWidth,
+      window.innerWidth - menuWidth - 8
+    )
+  );
+
+  actionTriggerRef.current = event.currentTarget;
+
+  setActionMenuPosition({ top, left });
+  setOpenActionMenu(supplierId);
+};
 
   return (
     <DashboardLayout title="Supplier Management">
@@ -466,35 +561,22 @@ function SuppliersPage() {
                       </td>
 
                       <td>
-                        <div className="supplier-actions">
-                          <label className="status-toggle">
-                            <input
-                              type="checkbox"
-                              checked={supplier.is_active}
-                              disabled={updatingStatusId !== null}
-                              onChange={() => handleStatusChange(supplier)}
-                              aria-label={`Change status for ${supplier.full_name}`}
-                            />
-                            <span className="toggle-slider" />
-                          </label>
-
+                        <div className="account-actions-cell">
                           <button
                             type="button"
-                            className="edit-supplier-btn"
-                            onClick={() => handleEditClick(supplier)}
+                            className="account-action-menu-trigger"
+                            onClick={(event) =>
+                              handleActionMenuToggle(event, supplier.id)
+                            }
+                            aria-label={`Actions for ${supplier.full_name}`}
+                            aria-expanded={openActionMenu === supplier.id}
+                            aria-haspopup="menu"
+                            disabled={
+                              updatingStatusId !== null ||
+                              deletingSupplierId !== null
+                            }
                           >
-                            Edit
-                          </button>
-
-                          <button
-                            type="button"
-                            className="delete-supplier-btn"
-                            onClick={() => handleDeleteSupplier(supplier)}
-                            disabled={deletingSupplierId !== null}
-                          >
-                            {deletingSupplierId === supplier.id
-                              ? "Deleting..."
-                              : "Delete"}
+                            ⋮
                           </button>
                         </div>
                       </td>
@@ -514,6 +596,79 @@ function SuppliersPage() {
           </p>
         )}
       </div>
+
+      {openActionMenu !== null &&
+  createPortal(
+    (() => {
+      const supplier = suppliers.find(
+        (item) => item.id === openActionMenu
+      );
+
+      if (!supplier) return null;
+
+      return (
+        <div
+          ref={actionMenuRef}
+          className="account-action-menu account-action-menu-portal"
+          style={{
+            top: `${actionMenuPosition.top}px`,
+            left: `${actionMenuPosition.left}px`,
+          }}
+          role="menu"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              handleEditClick(supplier);
+              setOpenActionMenu(null);
+            }}
+          >
+            <span>✎</span>
+            Edit Supplier
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            className={
+              supplier.is_active
+                ? "danger-action"
+                : "success-action"
+            }
+            onClick={() => {
+              setOpenActionMenu(null);
+              handleStatusChange(supplier);
+            }}
+          >
+            <span>{supplier.is_active ? "⊘" : "✓"}</span>
+            {supplier.is_active
+              ? "Deactivate Supplier"
+              : "Activate Supplier"}
+          </button>
+
+          <div className="account-action-menu-divider" />
+
+          <button
+            type="button"
+            role="menuitem"
+            className="danger-action"
+            disabled={deletingSupplierId !== null}
+            onClick={() => {
+              setOpenActionMenu(null);
+              handleDeleteSupplier(supplier);
+            }}
+          >
+            <span>⌫</span>
+            {deletingSupplierId === supplier.id
+              ? "Deleting..."
+              : "Delete Supplier"}
+          </button>
+        </div>
+      );
+    })(),
+    document.body
+  )}
     </DashboardLayout>
   );
 }

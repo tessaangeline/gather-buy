@@ -62,7 +62,9 @@
   cursor: not-allowed;
 }
 
-/* Statistics */
+/* =====================================
+   STATISTICS
+===================================== */
 
 .resident-stats {
   display: grid;
@@ -93,7 +95,9 @@
   color: #243c31;
 }
 
-/* Residents Table Card */
+/* =====================================
+   RESIDENTS TABLE CARD
+===================================== */
 
 .residents-table-card {
   width: 100%;
@@ -104,47 +108,144 @@
   overflow: hidden;
 }
 
-/* Search, Filter and Sort Toolbar */
+/* =====================================
+   RESIDENT FILTER TOOLBAR
+===================================== */
 
 .residents-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 20px;
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 190px 190px;
+  align-items: end;
+  gap: 16px;
+  padding: 20px 22px;
+  background: #ffffff;
   border-bottom: 1px solid #edf0ed;
 }
 
-.residents-toolbar input,
-.residents-toolbar select {
-  height: 42px;
+/* Search */
+
+.resident-search-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
   min-width: 0;
-  padding: 0 13px;
-  border: 1px solid #dce4dd;
+}
+
+.resident-search-icon {
+  position: absolute;
+  left: 14px;
+  width: 18px;
+  height: 18px;
+  color: #849188;
+  pointer-events: none;
+}
+
+.resident-search-wrapper input {
+  width: 100%;
+  height: 44px;
+  padding: 0 42px;
+  border: 1px solid #dfe7e1;
   border-radius: 8px;
-  background: white;
+  background: #ffffff;
   color: #243c31;
   font-size: 13px;
   outline: none;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.residents-toolbar input {
-  flex: 1;
-  max-width: 420px;
+.resident-search-wrapper input::placeholder {
+  color: #9aa59e;
 }
 
-.residents-toolbar select {
-  min-width: 155px;
+.resident-search-wrapper input:focus {
+  border-color: #287a3e;
+  box-shadow: 0 0 0 3px rgba(40, 122, 62, 0.08);
+}
+
+/* Clear Search */
+
+.resident-search-clear {
+  position: absolute;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 25px;
+  height: 25px;
+  border: none;
+  border-radius: 50%;
+  background: #f1f5f1;
+  color: #64736a;
+  font-size: 18px;
   cursor: pointer;
 }
 
-.residents-toolbar input:focus,
-.residents-toolbar select:focus {
-  border-color: #287a3e;
-  box-shadow: 0 0 0 3px rgba(40, 122, 62, 0.1);
+.resident-search-clear:hover {
+  background: #e5eee7;
 }
 
-/* Table */
+/* Filter Groups */
+
+.resident-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.resident-filter-group label {
+  color: #718078;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+/* Custom Select */
+
+.resident-select-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.resident-select-wrapper select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 44px;
+  padding: 0 36px 0 13px;
+  border: 1px solid #dfe7e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #354c3e;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.resident-select-wrapper select:hover {
+  border-color: #b9c9bd;
+}
+
+.resident-select-wrapper select:focus {
+  border-color: #287a3e;
+  box-shadow: 0 0 0 3px rgba(40, 122, 62, 0.08);
+}
+
+.resident-select-chevron {
+  position: absolute;
+  top: 50%;
+  right: 13px;
+  transform: translateY(-65%);
+  color: #718078;
+  font-size: 19px;
+  pointer-events: none;
+}
+
+/* =====================================
+   TABLE
+===================================== */
 
 .residents-table-wrapper {
   width: 100%;
@@ -191,7 +292,9 @@
   font-weight: 600;
 }
 
-/* Status */
+/* =====================================
+   STATUS
+===================================== */
 
 .resident-status {
   display: inline-block;
@@ -211,7 +314,9 @@
   color: #bd4545;
 }
 
-/* Actions */
+/* =====================================
+   ACTIONS
+===================================== */
 
 .resident-actions {
   display: flex;
@@ -247,7 +352,9 @@
   color: #bd4545;
 }
 
-/* Loading and Empty States */
+/* =====================================
+   LOADING AND EMPTY STATES
+===================================== */
 
 .residents-message {
   padding: 55px 20px;
@@ -396,13 +503,16 @@
   cursor: not-allowed;
 }
 
-/* Focus States */
+/* =====================================
+   FOCUS STATES
+===================================== */
 
 .add-resident-btn:focus-visible,
 .resident-action-btn:focus-visible,
 .modal-close-btn:focus-visible,
 .modal-cancel-btn:focus-visible,
-.modal-submit-btn:focus-visible {
+.modal-submit-btn:focus-visible,
+.resident-search-clear:focus-visible {
   outline: 2px solid #287a3e;
   outline-offset: 3px;
 }
@@ -413,16 +523,12 @@
 
 @media (max-width: 900px) {
   .residents-toolbar {
-    flex-wrap: wrap;
+    grid-template-columns: minmax(0, 1fr) 1fr;
+    gap: 13px;
   }
 
-  .residents-toolbar input {
-    flex-basis: 100%;
-    max-width: none;
-  }
-
-  .residents-toolbar select {
-    flex: 1;
+  .resident-search-wrapper {
+    grid-column: 1 / -1;
   }
 }
 
@@ -474,17 +580,22 @@
   }
 
   .residents-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 15px;
-    gap: 11px;
+    grid-template-columns: 1fr;
+    gap: 13px;
+    padding: 16px;
   }
 
-  .residents-toolbar input,
-  .residents-toolbar select {
-    width: 100%;
-    max-width: none;
-    min-height: 42px;
+  .resident-search-wrapper {
+    grid-column: auto;
+  }
+
+  .resident-search-wrapper input,
+  .resident-select-wrapper select {
+    height: 43px;
+  }
+
+  .resident-filter-group {
+    gap: 5px;
   }
 
   .residents-table {

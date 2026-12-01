@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useState,
+  useCallback,
   type ReactNode,
 } from "react";
 
@@ -63,13 +64,16 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   };
 
   // Update wallet balance in the authenticated user's state
-  const updateWalletBalance = (balance: number | string) => {
-    setUser((previousUser) =>
-      previousUser
-        ? { ...previousUser, wallet_balance: balance }
-        : null
-    );
-  };
+  const updateWalletBalance = useCallback(
+    (balance: number | string) => {
+      setUser((previousUser) =>
+        previousUser
+          ? { ...previousUser, wallet_balance: balance }
+          : null
+      );
+    },
+    []
+  );
 
   return (
     <AuthContext.Provider

@@ -1,6 +1,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
+import { createPortal } from "react-dom";
 import axios from "axios";
 import { toast } from "sonner";
 
@@ -100,7 +101,16 @@ function ProductsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [availabilityFilter, setAvailabilityFilter] = useState("");
 
+  const [actionMenuPosition, setActionMenuPosition] = useState({
+    top: 0,
+    left: 0,
+  });
+
+  const actionMenuRef = useRef<HTMLDivElement>(null);
+  const actionTriggerRef = useRef<HTMLButtonElement>(null);
+
   const productFormRef = useRef<HTMLFormElement>(null);
+  const stockFormRef = useRef<HTMLFormElement>(null);
 
   // Fetch products.
   const fetchProducts = async (
@@ -349,6 +359,43 @@ function ProductsPage() {
     }
   };
 
+  const handleActionMenuToggle = (
+    event: React.MouseEvent<HTMLButtonElement>,
+    productId: number
+  ) => {
+    if (openActionMenu === productId) {
+      setOpenActionMenu(null);
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+
+    const menuWidth = 210;
+    const menuHeight = 180;
+    const spacing = 8;
+
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openUpwards =
+      spaceBelow < menuHeight + spacing &&
+      rect.top > menuHeight + spacing;
+
+    const top = openUpwards
+      ? rect.top - menuHeight - spacing
+      : rect.bottom + spacing;
+
+    const left = Math.max(
+      8,
+      Math.min(
+        rect.right - menuWidth,
+        window.innerWidth - menuWidth - 8
+      )
+    );
+
+    actionTriggerRef.current = event.currentTarget;
+    setActionMenuPosition({ top, left });
+    setOpenActionMenu(productId);
+  };
+
   // Fetch data when the current page changes.
   useEffect(() => {
     fetchProducts(currentPage, searchTerm, availabilityFilter);
@@ -357,6 +404,59 @@ function ProductsPage() {
   useEffect(() => {
     fetchProductStats();
   }, []);
+
+  // Scroll to the stock form when it opens.
+  useEffect(() => {
+      if (!stockProduct) return;
+
+      const timer = window.setTimeout(() => {
+        stockFormRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+      }, 100);
+
+      return () => window.clearTimeout(timer);
+    }, [stockProduct]);
+
+    useEffect(() => {
+    if (openActionMenu === null) return;
+
+    const handleOutsideClick = (event: PointerEvent) => {
+      const target = event.target as Node;
+
+      if (
+        actionMenuRef.current?.contains(target) ||
+        actionTriggerRef.current?.contains(target)
+      ) {
+        return;
+      }
+
+      setOpenActionMenu(null);
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenActionMenu(null);
+      }
+    };
+
+    const handleScroll = () => {
+      setOpenActionMenu(null);
+    };
+
+    document.addEventListener("pointerdown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    window.addEventListener("scroll", handleScroll, true);
+    window.addEventListener("resize", handleScroll);
+
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+      window.removeEventListener("scroll", handleScroll, true);
+      window.removeEventListener("resize", handleScroll);
+    };
+  }, [openActionMenu]);
 
   const totalPages = Math.max(
     1,
@@ -611,8 +711,10 @@ function ProductsPage() {
         )}
 
         {/* Stock Management Form */}
+        
         {stockProduct && (
           <form
+            ref={stockFormRef}
             className="product-form-container stock-form product-form-section"
             onSubmit={handleStockAdjustment}
           >
@@ -739,11 +841,24 @@ function ProductsPage() {
         {/* Product Search and Filters */}
         <div className="product-filters">
           <div className="product-search">
-            <span aria-hidden="true">⌕</span>
+            <span className="product-search-icon" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                width="19"
+                height="19"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-4-4" />
+              </svg>
+            </span>
 
             <input
               type="text"
-              placeholder="Search products..."
+              placeholder="Search products by name..."
               aria-label="Search products"
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
@@ -757,6 +872,7 @@ function ProductsPage() {
 
             <button
               type="button"
+              className="product-search-button"
               onClick={() => {
                 setCurrentPage(1);
                 fetchProducts(1, searchTerm, availabilityFilter);
@@ -766,23 +882,25 @@ function ProductsPage() {
             </button>
           </div>
 
-          <select
-            value={availabilityFilter}
-            onChange={(event) => {
-              const value = event.target.value;
+          <div className="product-filter-select">
+            <select
+              value={availabilityFilter}
+              onChange={(event) => {
+                const value = event.target.value;
 
-              setAvailabilityFilter(value);
-              setCurrentPage(1);
-              fetchProducts(1, searchTerm, value);
-            }}
-            aria-label="Filter products by availability"
-          >
-            <option value="">All Products</option>
-            <option value="available">In Stock</option>
-            <option value="out_of_stock">Out of Stock</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
+                setAvailabilityFilter(value);
+                setCurrentPage(1);
+                fetchProducts(1, searchTerm, value);
+              }}
+              aria-label="Filter products by availability"
+            >
+              <option value="">All Products</option>
+              <option value="available">In Stock</option>
+              <option value="out_of_stock">Out of Stock</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </div>
 
           <button
             type="button"
@@ -793,8 +911,9 @@ function ProductsPage() {
               setCurrentPage(1);
               fetchProducts(1, "", "");
             }}
+            disabled={!searchTerm && !availabilityFilter}
           >
-            Clear Filters
+            Clear filters
           </button>
         </div>
 
@@ -875,71 +994,15 @@ function ProductsPage() {
                               <button
                                 type="button"
                                 className="action-menu-trigger"
-                                onClick={() =>
-                                  setOpenActionMenu(
-                                    isMenuOpen ? null : product.id
-                                  )
-                                }
+                                onClick={(event) => handleActionMenuToggle(event, product.id)}
                                 aria-label={`Actions for ${product.name}`}
                                 aria-expanded={isMenuOpen}
+                                aria-haspopup="menu"
                                 disabled={isStatusUpdating}
                               >
                                 ⋮
                               </button>
 
-                              {isMenuOpen && (
-                                <div className="action-menu">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      handleEditClick(product);
-                                      setStockProduct(null);
-                                      setShowAddForm(false);
-                                      setOpenActionMenu(null);
-                                    }}
-                                  >
-                                    <span>✎</span>
-                                    Edit Product
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setStockProduct(product);
-                                      setStockOperation("ADD");
-                                      setStockQuantity("");
-                                      setEditingProduct(null);
-                                      setShowAddForm(false);
-                                      setOpenActionMenu(null);
-                                    }}
-                                  >
-                                    <span>▤</span>
-                                    Manage Stock
-                                  </button>
-
-                                  <div className="action-menu-divider" />
-
-                                  <button
-                                    type="button"
-                                    className={
-                                      product.is_active
-                                        ? "danger-action"
-                                        : "success-action"
-                                    }
-                                    onClick={() => {
-                                      setOpenActionMenu(null);
-                                      handleProductStatus(product);
-                                    }}
-                                  >
-                                    <span>
-                                      {product.is_active ? "⊘" : "✓"}
-                                    </span>
-                                    {product.is_active
-                                      ? "Deactivate Product"
-                                      : "Activate Product"}
-                                  </button>
-                                </div>
-                              )}
                             </div>
                           </div>
                         </td>
@@ -948,6 +1011,8 @@ function ProductsPage() {
                   })}
                 </tbody>
               </table>
+
+
             </div>
           )}
 
@@ -975,6 +1040,81 @@ function ProductsPage() {
           </div>
         </div>
       </div>
+
+      {openActionMenu !== null &&
+        createPortal(
+          (() => {
+            const product = products.find(
+              (item) => item.id === openActionMenu
+            );
+
+            if (!product) return null;
+
+            return (
+              <div
+                ref={actionMenuRef}
+                className="action-menu action-menu-portal"
+                style={{
+                  top: `${actionMenuPosition.top}px`,
+                  left: `${actionMenuPosition.left}px`,
+                }}
+                role="menu"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    handleEditClick(product);
+                    setStockProduct(null);
+                    setShowAddForm(false);
+                    setOpenActionMenu(null);
+                  }}
+                >
+                  <span>✎</span>
+                  Edit Product
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setStockProduct(product);
+                    setStockOperation("ADD");
+                    setStockQuantity("");
+                    setEditingProduct(null);
+                    setShowAddForm(false);
+                    setOpenActionMenu(null);
+                  }}
+                >
+                  <span>▤</span>
+                  Manage Stock
+                </button>
+
+                <div className="action-menu-divider" />
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={
+                    product.is_active
+                      ? "danger-action"
+                      : "success-action"
+                  }
+                  onClick={() => {
+                    setOpenActionMenu(null);
+                    handleProductStatus(product);
+                  }}
+                >
+                  <span>{product.is_active ? "⊘" : "✓"}</span>
+                  {product.is_active
+                    ? "Deactivate Product"
+                    : "Activate Product"}
+                </button>
+              </div>
+            );
+          })(),
+          document.body
+        )}
     </DashboardLayout>
   );
 }

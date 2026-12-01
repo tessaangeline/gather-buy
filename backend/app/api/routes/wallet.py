@@ -44,3 +44,17 @@ def top_up_wallet_api(
             status_code=400,
             detail=str(exc)
         )
+
+@router.get("/balance")
+def get_wallet_balance(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_roles(UserRole.RESIDENT)
+    )
+):
+    # Fetch the latest user data from the database
+    db.refresh(current_user)
+
+    return {
+        "wallet_balance": current_user.wallet_balance
+    }

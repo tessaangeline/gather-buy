@@ -65,6 +65,7 @@ def edit_community_by_id(
     return update_community(db, community, update_data)
 
 
+
 def delete_community_by_id(
     db: Session,
     current_user: User,
@@ -80,16 +81,29 @@ def delete_community_by_id(
     if not community:
         raise LookupError("Community not found")
 
-    # Prevent deletion if users are assigned to this community
-    assigned_users = (
-        db.query(User)
-        .filter(User.community_id == community_id)
-        .first()
-    )
+    # Prevent deletion if residents are assigned to this community
+    residents = db.query(User).filter(
+        User.community_id == community_id,
+        User.role == UserRole.RESIDENT
+    ).first()
 
-    if assigned_users:
+    if residents:
         raise ValueError(
-            "Cannot delete this community because users are assigned to it"
+            "Cannot delete this community because residents are "
+            "still assigned to it. Remove all residents first."
+        )
+
+    # Prevent deletion if an Apartment Admin is assigned
+    apartment_admin = db.query(User).filter(
+        User.community_id == community_id,
+        User.role == UserRole.APARTMENT_ADMIN
+    ).first()
+
+    if apartment_admin:
+        raise ValueError(
+            "Cannot delete this community because an Apartment Admin "
+            "is still assigned to it. Delete the Apartment Admin first."
         )
 
     delete_community(db, community)
+

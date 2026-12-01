@@ -1,21 +1,36 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
-import { topUpWallet } from "../services/walletService";
+import { getWalletBalance, topUpWallet } from "../services/walletService";
 import "./WalletPage.css";
 
 const QUICK_AMOUNTS = [100, 200, 500, 1000];
 
 const WalletPage = () => {
   const { user, updateWalletBalance } = useAuth();
+  const location = useLocation();
 
   const [showModal, setShowModal] = useState(false);
   const [amount, setAmount] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  
 
   const walletBalance = Number(user?.wallet_balance ?? 0);
+
+  useEffect(() => {
+    const fetchLatestBalance = async () => {
+      try {
+        const response = await getWalletBalance();
+        updateWalletBalance(response.wallet_balance);
+      } catch (error) {
+        console.error("Failed to fetch latest wallet balance:", error);
+      }
+    };
+
+    fetchLatestBalance();
+  }, [location.key, updateWalletBalance]);
 
   const formatAmount = (value: number) =>
     `₹${value.toLocaleString("en-IN", {

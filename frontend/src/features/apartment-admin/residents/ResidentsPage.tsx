@@ -65,12 +65,16 @@ function ResidentsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
+  // Search, filter and sort states
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const [statusFilter, setStatusFilter] =
+    useState<StatusFilter>("ALL");
   const [sortBy, setSortBy] = useState<SortOption>("NAME");
 
+  // Modal states
   const [showModal, setShowModal] = useState(false);
-  const [editingResident, setEditingResident] = useState<Resident | null>(null);
+  const [editingResident, setEditingResident] =
+    useState<Resident | null>(null);
   const [form, setForm] = useState<ResidentForm>(emptyForm);
 
   // Fetch residents from the backend
@@ -84,7 +88,10 @@ function ResidentsPage() {
       console.error("Failed to fetch residents:", error);
 
       toast.error(
-        getErrorMessage(error, "Unable to load residents. Please try again."),
+        getErrorMessage(
+          error,
+          "Unable to load residents. Please try again."
+        ),
         { id: "fetch-residents-error" }
       );
     } finally {
@@ -127,7 +134,10 @@ function ResidentsPage() {
       });
   }, [residents, search, statusFilter, sortBy]);
 
-  const activeCount = residents.filter((resident) => resident.is_active).length;
+  const activeCount = residents.filter(
+    (resident) => resident.is_active
+  ).length;
+
   const inactiveCount = residents.length - activeCount;
 
   // Open Add Resident modal
@@ -161,7 +171,9 @@ function ResidentsPage() {
   };
 
   // Create or update resident
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (
+    event: FormEvent<HTMLFormElement>
+  ) => {
     event.preventDefault();
 
     if (
@@ -210,7 +222,10 @@ function ResidentsPage() {
       console.error("Resident save failed:", error);
 
       toast.error(
-        getErrorMessage(error, "Something went wrong. Please try again.")
+        getErrorMessage(
+          error,
+          "Something went wrong. Please try again."
+        )
       );
     } finally {
       setSaving(false);
@@ -230,10 +245,15 @@ function ResidentsPage() {
     }
 
     try {
-      await updateResidentStatus(resident.id, !resident.is_active);
+      await updateResidentStatus(
+        resident.id,
+        !resident.is_active
+      );
 
       toast.success(
-        `Resident ${action === "activate" ? "activated" : "deactivated"} successfully.`
+        `Resident ${
+          action === "activate" ? "activated" : "deactivated"
+        } successfully.`
       );
 
       await fetchResidents();
@@ -241,7 +261,10 @@ function ResidentsPage() {
       console.error("Resident status update failed:", error);
 
       toast.error(
-        getErrorMessage(error, "Unable to update resident status.")
+        getErrorMessage(
+          error,
+          "Unable to update resident status."
+        )
       );
     }
   };
@@ -249,6 +272,7 @@ function ResidentsPage() {
   return (
     <DashboardLayout title="Residents">
       <div className="residents-page">
+
         {/* Page Header */}
         <div className="residents-header">
           <div className="residents-header-content">
@@ -283,73 +307,146 @@ function ResidentsPage() {
           </div>
         </div>
 
-        {/* Residents Table */}
+        {/* Search, Filter and Sort */}
         <div className="residents-table-card">
-          {/* Search, Filter and Sort */}
           <div className="residents-toolbar">
-            <input
-              type="text"
-              placeholder="Search by name, email or flat..."
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              aria-label="Search residents"
-            />
 
-            <select
-              value={statusFilter}
-              onChange={(event) =>
-                setStatusFilter(event.target.value as StatusFilter)
-              }
-              aria-label="Filter residents by status"
-            >
-              <option value="ALL">All Residents</option>
-              <option value="ACTIVE">Active</option>
-              <option value="INACTIVE">Inactive</option>
-            </select>
+            {/* Search */}
+            <div className="resident-search-wrapper">
+              <svg
+                className="resident-search-icon"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="11"
+                  cy="11"
+                  r="7"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                />
+                <path
+                  d="m16 16 4 4"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              </svg>
 
-            <select
-              value={sortBy}
-              onChange={(event) =>
-                setSortBy(event.target.value as SortOption)
-              }
-              aria-label="Sort residents"
-            >
-              <option value="NAME">Sort: Name (A–Z)</option>
-              <option value="FLAT">Sort: Flat Number</option>
-            </select>
+              <input
+                type="text"
+                placeholder="Search residents by name, email or flat..."
+                value={search}
+                onChange={(event) =>
+                  setSearch(event.target.value)
+                }
+                aria-label="Search residents"
+              />
+
+              {search && (
+                <button
+                  type="button"
+                  className="resident-search-clear"
+                  onClick={() => setSearch("")}
+                  aria-label="Clear search"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+
+            {/* Status Filter */}
+            <div className="resident-filter-group">
+              <label htmlFor="resident-status-filter">
+                Status
+              </label>
+
+              <div className="resident-select-wrapper">
+                <select
+                  id="resident-status-filter"
+                  value={statusFilter}
+                  onChange={(event) =>
+                    setStatusFilter(
+                      event.target.value as StatusFilter
+                    )
+                  }
+                  aria-label="Filter residents by status"
+                >
+                  <option value="ALL">All Residents</option>
+                  <option value="ACTIVE">Active</option>
+                  <option value="INACTIVE">Inactive</option>
+                </select>
+
+                <span className="resident-select-chevron">
+                  ⌄
+                </span>
+              </div>
+            </div>
+
+            {/* Sort */}
+            <div className="resident-filter-group">
+              <label htmlFor="resident-sort-filter">
+                Sort by
+              </label>
+
+              <div className="resident-select-wrapper">
+                <select
+                  id="resident-sort-filter"
+                  value={sortBy}
+                  onChange={(event) =>
+                    setSortBy(
+                      event.target.value as SortOption
+                    )
+                  }
+                  aria-label="Sort residents"
+                >
+                  <option value="NAME">Name (A–Z)</option>
+                  <option value="FLAT">Flat Number</option>
+                </select>
+
+                <span className="resident-select-chevron">
+                  ⌄
+                </span>
+              </div>
+            </div>
+
           </div>
 
-          {/* Loading and Empty States */}
-          {loading ? (
-            <div className="residents-message" role="status">
-              Loading residents...
-            </div>
-          ) : filteredResidents.length === 0 ? (
-            <div className="residents-message">
-              {residents.length === 0
-                ? "No residents have been added yet."
-                : "No residents match your search."}
-            </div>
-          ) : (
-            <div
-              className="residents-table-wrapper"
-              role="region"
-              aria-label="Residents list"
-              tabIndex={0}
-            >
-              <table className="residents-table">
-                <thead>
-                  <tr>
-                    <th>Resident</th>
-                    <th>Email</th>
-                    <th>Flat Number</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
+          {/* Residents Table */}
+          <div className="residents-table-wrapper">
+            <table className="residents-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Flat Number</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
 
-                <tbody>
-                  {filteredResidents.map((resident) => (
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan={5}>
+                      <div className="residents-message">
+                        Loading residents...
+                      </div>
+                    </td>
+                  </tr>
+                ) : filteredResidents.length === 0 ? (
+                  <tr>
+                    <td colSpan={5}>
+                      <div className="residents-message">
+                        {search || statusFilter !== "ALL"
+                          ? "No residents match your search or filter."
+                          : "No residents found. Add your first resident to get started."}
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredResidents.map((resident) => (
                     <tr key={resident.id}>
                       <td className="resident-name">
                         {resident.full_name}
@@ -357,15 +454,19 @@ function ResidentsPage() {
 
                       <td>{resident.email}</td>
 
-                      <td>{resident.flat_number || "—"}</td>
+                      <td>{resident.flat_number || "N/A"}</td>
 
                       <td>
                         <span
                           className={`resident-status ${
-                            resident.is_active ? "active" : "inactive"
+                            resident.is_active
+                              ? "active"
+                              : "inactive"
                           }`}
                         >
-                          {resident.is_active ? "Active" : "Inactive"}
+                          {resident.is_active
+                            ? "Active"
+                            : "Inactive"}
                         </span>
                       </td>
 
@@ -374,7 +475,9 @@ function ResidentsPage() {
                           <button
                             type="button"
                             className="resident-action-btn"
-                            onClick={() => openEditModal(resident)}
+                            onClick={() =>
+                              openEditModal(resident)
+                            }
                           >
                             Edit
                           </button>
@@ -386,18 +489,22 @@ function ResidentsPage() {
                                 ? "deactivate-btn"
                                 : "activate-btn"
                             }`}
-                            onClick={() => handleStatusChange(resident)}
+                            onClick={() =>
+                              handleStatusChange(resident)
+                            }
                           >
-                            {resident.is_active ? "Deactivate" : "Activate"}
+                            {resident.is_active
+                              ? "Deactivate"
+                              : "Activate"}
                           </button>
                         </div>
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
 
         {/* Add / Edit Modal */}
@@ -416,7 +523,9 @@ function ResidentsPage() {
               <div className="resident-modal-header">
                 <div>
                   <h2 id="resident-modal-title">
-                    {editingResident ? "Edit Resident" : "Add Resident"}
+                    {editingResident
+                      ? "Edit Resident"
+                      : "Add Resident"}
                   </h2>
 
                   <p>
@@ -438,7 +547,10 @@ function ResidentsPage() {
               </div>
 
               <form onSubmit={handleSubmit}>
-                <label htmlFor="resident-full-name">Full Name *</label>
+                <label htmlFor="resident-full-name">
+                  Full Name *
+                </label>
+
                 <input
                   id="resident-full-name"
                   type="text"
@@ -453,7 +565,10 @@ function ResidentsPage() {
                   required
                 />
 
-                <label htmlFor="resident-email">Email Address *</label>
+                <label htmlFor="resident-email">
+                  Email Address *
+                </label>
+
                 <input
                   id="resident-email"
                   type="email"
@@ -470,7 +585,10 @@ function ResidentsPage() {
 
                 {!editingResident && (
                   <>
-                    <label htmlFor="resident-password">Password *</label>
+                    <label htmlFor="resident-password">
+                      Password *
+                    </label>
+
                     <input
                       id="resident-password"
                       type="password"
@@ -488,7 +606,10 @@ function ResidentsPage() {
                   </>
                 )}
 
-                <label htmlFor="resident-flat-number">Flat Number *</label>
+                <label htmlFor="resident-flat-number">
+                  Flat Number *
+                </label>
+
                 <input
                   id="resident-flat-number"
                   type="text"
@@ -529,6 +650,7 @@ function ResidentsPage() {
             </div>
           </div>
         )}
+
       </div>
     </DashboardLayout>
   );

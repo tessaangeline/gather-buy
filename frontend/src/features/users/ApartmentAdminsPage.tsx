@@ -1,5 +1,6 @@
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import axios from "axios";
 import { toast } from "sonner";
 
@@ -71,6 +72,17 @@ function ApartmentAdminsPage() {
   const [updatingStatusId, setUpdatingStatusId] = useState<number | null>(null);
   const [deletingAdminId, setDeletingAdminId] = useState<number | null>(null);
 
+  const [openActionMenu, setOpenActionMenu] = useState<number | null>(null);
+
+  const [actionMenuPosition, setActionMenuPosition] = useState({
+    top: 0,
+    left: 0,
+  });
+
+  const actionMenuRef = useRef<HTMLDivElement>(null);
+  const actionTriggerRef = useRef<HTMLButtonElement>(null);
+
+
   // Fetch apartment administrators
   const fetchAdmins = async () => {
     try {
@@ -109,6 +121,45 @@ function ApartmentAdminsPage() {
     fetchAdmins();
     fetchCommunities();
   }, []);
+
+  useEffect(() => {
+    if (openActionMenu === null) return;
+
+    const handleOutsideClick = (event: PointerEvent) => {
+      const target = event.target as Node;
+
+      if (
+        actionMenuRef.current?.contains(target) ||
+        actionTriggerRef.current?.contains(target)
+      ) {
+        return;
+      }
+
+      setOpenActionMenu(null);
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenActionMenu(null);
+      }
+    };
+
+    const handleScroll = () => {
+      setOpenActionMenu(null);
+    };
+
+    document.addEventListener("pointerdown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    window.addEventListener("scroll", handleScroll, true);
+    window.addEventListener("resize", handleScroll);
+
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+      window.removeEventListener("scroll", handleScroll, true);
+      window.removeEventListener("resize", handleScroll);
+    };
+  }, [openActionMenu]);
 
   // Reset and open the create form
   const handleAddClick = () => {
@@ -300,6 +351,45 @@ function ApartmentAdminsPage() {
     } finally {
       setUpdatingStatusId(null);
     }
+  };
+
+  const handleActionMenuToggle = (
+    event: React.MouseEvent<HTMLButtonElement>,
+    adminId: number
+  ) => {
+    if (openActionMenu === adminId) {
+      setOpenActionMenu(null);
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+
+    const menuWidth = 210;
+    const menuHeight = 155;
+    const spacing = 8;
+
+    const spaceBelow = window.innerHeight - rect.bottom;
+
+    const openUpwards =
+      spaceBelow < menuHeight + spacing &&
+      rect.top > menuHeight + spacing;
+
+    const top = openUpwards
+      ? rect.top - menuHeight - spacing
+      : rect.bottom + spacing;
+
+    const left = Math.max(
+      8,
+      Math.min(
+        rect.right - menuWidth,
+        window.innerWidth - menuWidth - 8
+      )
+    );
+
+    actionTriggerRef.current = event.currentTarget;
+
+    setActionMenuPosition({ top, left });
+    setOpenActionMenu(adminId);
   };
 
   return (
@@ -531,35 +621,22 @@ function ApartmentAdminsPage() {
                       </td>
 
                       <td>
-                        <div className="admin-actions">
-                          <label className="status-toggle">
-                            <input
-                              type="checkbox"
-                              checked={admin.is_active}
-                              disabled={updatingStatusId !== null}
-                              onChange={() => handleStatusChange(admin)}
-                              aria-label={`Change status for ${admin.full_name}`}
-                            />
-                            <span className="toggle-slider" />
-                          </label>
-
+                        <div className="account-actions-cell">
                           <button
                             type="button"
-                            className="edit-admin-btn"
-                            onClick={() => handleEditClick(admin)}
+                            className="account-action-menu-trigger"
+                            onClick={(event) =>
+                              handleActionMenuToggle(event, admin.id)
+                            }
+                            aria-label={`Actions for ${admin.full_name}`}
+                            aria-expanded={openActionMenu === admin.id}
+                            aria-haspopup="menu"
+                            disabled={
+                              updatingStatusId !== null ||
+                              deletingAdminId !== null
+                            }
                           >
-                            Edit
-                          </button>
-
-                          <button
-                            type="button"
-                            className="delete-admin-btn"
-                            onClick={() => handleDeleteAdmin(admin)}
-                            disabled={deletingAdminId !== null}
-                          >
-                            {deletingAdminId === admin.id
-                              ? "Deleting..."
-                              : "Delete"}
+                            ⋮
                           </button>
                         </div>
                       </td>
@@ -571,6 +648,79 @@ function ApartmentAdminsPage() {
           )}
         </div>
       </div>
+
+      {openActionMenu !== null &&
+  createPortal(
+    (() => {
+      const admin = admins.find(
+        (item) => item.id === openActionMenu
+      );
+
+      if (!admin) return null;
+
+      return (
+        <div
+          ref={actionMenuRef}
+          className="account-action-menu account-action-menu-portal"
+          style={{
+            top: `${actionMenuPosition.top}px`,
+            left: `${actionMenuPosition.left}px`,
+          }}
+          role="menu"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              handleEditClick(admin);
+              setOpenActionMenu(null);
+            }}
+          >
+            <span>✎</span>
+            Edit Administrator
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            className={
+              admin.is_active
+                ? "danger-action"
+                : "success-action"
+            }
+            onClick={() => {
+              setOpenActionMenu(null);
+              handleStatusChange(admin);
+            }}
+          >
+            <span>{admin.is_active ? "⊘" : "✓"}</span>
+            {admin.is_active
+              ? "Deactivate Administrator"
+              : "Activate Administrator"}
+          </button>
+
+          <div className="account-action-menu-divider" />
+
+          <button
+            type="button"
+            role="menuitem"
+            className="danger-action"
+            disabled={deletingAdminId !== null}
+            onClick={() => {
+              setOpenActionMenu(null);
+              handleDeleteAdmin(admin);
+            }}
+          >
+            <span>⌫</span>
+            {deletingAdminId === admin.id
+              ? "Deleting..."
+              : "Delete Administrator"}
+          </button>
+        </div>
+      );
+    })(),
+    document.body
+  )}
     </DashboardLayout>
   );
 }

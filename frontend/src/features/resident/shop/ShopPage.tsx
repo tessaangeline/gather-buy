@@ -9,9 +9,12 @@ import { useCart } from "../cart/CartContext";
 import { useNavigate } from "react-router-dom";
 import "./ShopPage.css";
 
+const PRODUCTS_PER_PAGE = 8;
+
 function ShopPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [search, setSearch] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -28,6 +31,7 @@ function ShopPage() {
 
         const data = await getResidentProducts(search);
         setProducts(data);
+        setCurrentPage(1);
       } catch (err) {
         console.error("Failed to load products:", err);
         setError("Unable to load products. Please try again.");
@@ -40,11 +44,32 @@ function ShopPage() {
     return () => clearTimeout(timeout);
   }, [search]);
 
+  const totalPages = Math.ceil(products.length / PRODUCTS_PER_PAGE);
+
+  const startIndex = (currentPage - 1) * PRODUCTS_PER_PAGE;
+  const endIndex = Math.min(
+    startIndex + PRODUCTS_PER_PAGE,
+    products.length
+  );
+
+  const currentProducts = products.slice(startIndex, endIndex);
+
   const getQuantity = (productId: number) =>
     items.find((item) => item.product.id === productId)?.quantity || 0;
 
   const getAvailableStock = (product: Product) =>
     product.stock_on_hand - product.stock_reserved;
+
+  const handlePageChange = (page: number) => {
+    if (page < 1 || page > totalPages) return;
+
+    setCurrentPage(page);
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  };
 
   return (
     <div className="shop-page">
@@ -54,6 +79,7 @@ function ShopPage() {
           <h1>Groceries, together.</h1>
           <p>Order daily essentials with your community.</p>
         </div>
+
         <div className="shop-cutoff">
           <span>DAILY ORDER CUTOFF</span>
           <strong>9:00 PM</strong>
@@ -69,21 +95,32 @@ function ShopPage() {
 
       <div className="shop-search">
         <span>⌕</span>
+
         <input
           type="text"
           placeholder="Search for products..."
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setCurrentPage(1);
+          }}
         />
+
         {search && (
-          <button onClick={() => setSearch("")}>Clear</button>
+          <button onClick={() => setSearch("")}>
+            Clear
+          </button>
         )}
       </div>
 
       {loading ? (
-        <div className="shop-message">Loading products...</div>
+        <div className="shop-message">
+          Loading products...
+        </div>
       ) : error ? (
-        <div className="shop-message shop-error">{error}</div>
+        <div className="shop-message shop-error">
+          {error}
+        </div>
       ) : products.length === 0 ? (
         <div className="shop-empty">
           <span>🛒</span>
@@ -93,21 +130,26 @@ function ShopPage() {
       ) : (
         <>
           <p className="product-count">
-            {products.length} products available
+            Showing {startIndex + 1}–{endIndex} of {products.length} products
           </p>
 
           <div className="product-grid">
-            {products.map((product) => {
+            {currentProducts.map((product) => {
               const quantity = getQuantity(product.id);
               const imageUrl = getProductImageUrl(product.image_url);
 
               return (
-                <article className="resident-product-card" key={product.id}>
+                <article
+                  className="resident-product-card"
+                  key={product.id}
+                >
                   <div className="resident-product-image">
                     {imageUrl ? (
                       <img src={imageUrl} alt={product.name} />
                     ) : (
-                      <div className="product-image-placeholder">🛍️</div>
+                      <div className="product-image-placeholder">
+                        🛍️
+                      </div>
                     )}
                   </div>
 
@@ -120,7 +162,9 @@ function ShopPage() {
                       </p>
                     )}
 
-                    <p className="product-unit">Per {product.unit}</p>
+                    <p className="product-unit">
+                      Per {product.unit}
+                    </p>
 
                     <div className="product-card-bottom">
                       <strong>
@@ -143,9 +187,13 @@ function ShopPage() {
                           >
                             −
                           </button>
+
                           <span>{quantity}</span>
+
                           <button
-                            disabled={quantity >= getAvailableStock(product)}
+                            disabled={
+                              quantity >= getAvailableStock(product)
+                            }
                             onClick={() => addToCart(product)}
                           >
                             +
@@ -158,6 +206,47 @@ function ShopPage() {
               );
             })}
           </div>
+
+          {totalPages > 1 && (
+            <div className="shop-pagination">
+              <button
+                className="pagination-arrow"
+                onClick={() => handlePageChange(currentPage - 1)}
+                disabled={currentPage === 1}
+              >
+                ← Previous
+              </button>
+
+              <div className="pagination-pages">
+                {Array.from(
+                  { length: totalPages },
+                  (_, index) => index + 1
+                ).map((page) => (
+                  <button
+                    key={page}
+                    className={`pagination-page ${
+                      currentPage === page ? "active" : ""
+                    }`}
+                    onClick={() => handlePageChange(page)}
+                    aria-label={`Go to page ${page}`}
+                    aria-current={
+                      currentPage === page ? "page" : undefined
+                    }
+                  >
+                    {page}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                className="pagination-arrow"
+                onClick={() => handlePageChange(currentPage + 1)}
+                disabled={currentPage === totalPages}
+              >
+                Next →
+              </button>
+            </div>
+          )}
         </>
       )}
 
@@ -167,6 +256,7 @@ function ShopPage() {
             <strong>{cartCount} items</strong>
             <span>₹{cartTotal.toFixed(2)}</span>
           </div>
+
           <button onClick={() => navigate("/resident/cart")}>
             View Cart →
           </button>
