@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { toast } from "sonner";
 import axios from "axios";
 
@@ -20,6 +20,7 @@ import type {
 import "./OrdersPage.css";
 
 const PAGE_SIZE = 10;
+const PRODUCTS_PAGE_SIZE = 10;
 
 // Format timestamps using Indian Standard Time.
 const formatCycleDate = (date: string) => {
@@ -33,6 +34,7 @@ const formatCycleDate = (date: string) => {
     hour12: true,
   }).format(new Date(date));
 };
+
 
 // Display a readable cycle range.
 const formatCycleRange = (cycleStart: string, cycleEnd: string) => {
@@ -76,6 +78,7 @@ function OrdersPage() {
 
   // Pagination
   const [page, setPage] = useState(1);
+  const [productsPage, setProductsPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
 
   // Sorting
@@ -83,15 +86,24 @@ function OrdersPage() {
 
   const [selectedCommunityName, setSelectedCommunityName] = useState("");
 
+  const orderDetailsRef = useRef<HTMLElement | null>(null);
+
+
+  // Optional closing-date filter. Empty means show cycles across all dates.
+  const [selectedDate, setSelectedDate] = useState("");
+  const [totalCycles, setTotalCycles] = useState(0);
+
+
   // Fetch bulk order cycles.
   const fetchCycles = async () => {
     try {
       setLoading(true);
 
-      const data = await getBulkOrderCycles(page, PAGE_SIZE, sortBy);
+      const data = await getBulkOrderCycles(page, PAGE_SIZE, sortBy, selectedDate);
 
       setCycles(data.items);
       setTotalPages(data.total_pages);
+      setTotalCycles(data.total);
     } catch (error: unknown) {
       toast.error(
         getErrorMessage(error, "Failed to fetch order cycles.")
@@ -103,7 +115,19 @@ function OrdersPage() {
 
   useEffect(() => {
     fetchCycles();
-  }, [page, sortBy]);
+  }, [page, sortBy, selectedDate]);
+
+
+  // Scroll to the selected order details after they finish loading.
+  useEffect(() => {
+    if (!detailsLoading && bulkOrder && orderDetailsRef.current) {
+      orderDetailsRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }
+  }, [bulkOrder, detailsLoading]);
+
 
   // View community bulk orders.
   const viewOrders = async (
@@ -114,6 +138,7 @@ function OrdersPage() {
     try {
       setDetailsLoading(true);
       setSelectedCommunityName(communityName);
+      setProductsPage(1);
 
       const data = await getBulkOrders(communityId, cycleStart);
       setBulkOrder(data);
@@ -201,6 +226,18 @@ function OrdersPage() {
     ? isCycleClosed(bulkOrder.cycle_end)
     : false;
 
+
+  const products = bulkOrder?.products ?? [];
+
+  const totalProductPages = Math.ceil(
+    products.length / PRODUCTS_PAGE_SIZE
+  );
+
+  const paginatedProducts = products.slice(
+    (productsPage - 1) * PRODUCTS_PAGE_SIZE,
+    productsPage * PRODUCTS_PAGE_SIZE
+  );
+
   return (
     <DashboardLayout title="Bulk Orders">
       <div className="orders-page">
@@ -216,32 +253,61 @@ function OrdersPage() {
 
         {/* Order Cycles */}
         <section className="bulk-order-card">
-          <div className="cycles-section-header">
-            <div>
+          <div className="cycles-section-header cycles-section-header--improved">
+            <div className="cycles-heading">
               <h3>Order Cycles</h3>
               <p>Manage bulk orders from your communities.</p>
             </div>
 
-            <div className="cycles-header-actions">
-              <span className="cycles-count">
-                {cycles.length} Cycles
-              </span>
+            <div className="cycles-toolbar">
+              <div className="cycles-toolbar-filters">
+                <label className="cycle-date-filter cycles-date-filter--improved">
+                  <span>Closing date</span>
+                  <input
+                    type="date"
+                    value={selectedDate}
+                    onChange={(event) => {
+                      setSelectedDate(event.target.value);
+                      setPage(1);
+                      setBulkOrder(null);
+                    }}
+                    aria-label="Filter order cycles by closing date"
+                  />
+                </label>
 
-              <select
-                value={sortBy}
-                onChange={(event) => {
-                  setSortBy(event.target.value);
-                  setPage(1);
-                }}
-                aria-label="Sort order cycles"
-              >
-                <option value="newest">Newest First</option>
-                <option value="oldest">Oldest First</option>
-                <option value="community_asc">Community A-Z</option>
-                <option value="community_desc">Community Z-A</option>
-                <option value="most_orders">Most Orders</option>
-                <option value="fewest_orders">Fewest Orders</option>
-              </select>
+                {selectedDate && (
+                  <button
+                    type="button"
+                    className="cycles-clear-filter"
+                    onClick={() => {
+                      setSelectedDate("");
+                      setPage(1);
+                      setBulkOrder(null);
+                    }}
+                  >
+                    Clear date
+                  </button>
+                )}
+              </div>
+
+              <div className="cycles-toolbar-summary">
+                <span className="cycles-count" aria-live="polite">{totalCycles} <span>{totalCycles === 1 ? "cycle" : "cycles"}</span></span>
+                <select
+                  value={sortBy}
+                  onChange={(event) => {
+                    setSortBy(event.target.value);
+                    setPage(1);
+                  }}
+                  aria-label="Sort order cycles"
+                >
+                  <option value="newest">Newest First</option>
+                  <option value="oldest">Oldest First</option>
+                  <option value="community_asc">Community A-Z</option>
+                  <option value="community_desc">Community Z-A</option>
+                  <option value="most_orders">Most Orders</option>
+                  <option value="fewest_orders">Fewest Orders</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -362,7 +428,9 @@ function OrdersPage() {
         )}
 
         {bulkOrder && !detailsLoading && (
-          <section className="bulk-order-card">
+          <section 
+            ref={orderDetailsRef}
+            className="bulk-order-card">
             <div className="bulk-order-header">
               <div>
                 <h3>{selectedCommunityName}</h3>
@@ -400,7 +468,7 @@ function OrdersPage() {
                 </thead>
 
                 <tbody>
-                  {bulkOrder.products.map((product) => (
+                  {paginatedProducts.map((product) => (
                     <tr key={product.product_id}>
                       <td>{product.product_name}</td>
                       <td>{product.unit}</td>
@@ -414,6 +482,39 @@ function OrdersPage() {
                 </tbody>
               </table>
             </div>
+
+            {/* Product Pagination */}
+            {totalProductPages > 1 && (
+              <div className="cycle-pagination">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setProductsPage((previous) =>
+                      Math.max(1, previous - 1)
+                    )
+                  }
+                  disabled={productsPage === 1}
+                >
+                  Previous
+                </button>
+
+                <span>
+                  Page {productsPage} of {totalProductPages}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setProductsPage((previous) =>
+                      Math.min(totalProductPages, previous + 1)
+                    )
+                  }
+                  disabled={productsPage === totalProductPages}
+                >
+                  Next
+                </button>
+              </div>
+            )}
 
             {bulkOrder.products.length === 0 && (
               <p className="orders-empty">No products found.</p>

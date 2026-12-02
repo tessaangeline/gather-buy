@@ -1,7 +1,7 @@
 
-from datetime import datetime
+from datetime import datetime, date
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -133,7 +133,6 @@ def place_order_api(
             status_code=400,
             detail=str(exc)
         )
-
 
 # --------------------------------------------------
 # RESIDENT: VIEW ORDER DETAILS
@@ -288,36 +287,20 @@ def dispatch_bulk_order(
 # SUPPLIER: LIST BULK ORDER CYCLES
 # --------------------------------------------------
 
-@router.get(
-    "/bulk/cycles",
-    response_model=BulkOrderCyclePageResponse
-)
+@router.get("/bulk/cycles")
 def get_bulk_order_cycles(
-    page: int = 1,
-    page_size: int = 10,
-    sort_by: str = "newest",
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1),
+    sort_by: str = Query("newest"),
+    cycle_date: date | None = Query(None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(
-        require_roles(UserRole.SUPPLIER)
-    )
+    current_user: User = Depends(get_current_user),
 ):
-    try:
-        return list_supplier_bulk_order_cycles(
-            db,
-            current_user,
-            page,
-            page_size,
-            sort_by
-        )
-
-    except PermissionError as exc:
-        raise HTTPException(
-            status_code=403,
-            detail=str(exc)
-        )
-
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=400,
-            detail=str(exc)
-        )
+    return list_supplier_bulk_order_cycles(
+        db,
+        current_user,
+        page,
+        page_size,
+        sort_by,
+        cycle_date,
+    )

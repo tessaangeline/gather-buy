@@ -1,6 +1,5 @@
-from datetime import datetime, time, timedelta
-from zoneinfo import ZoneInfo
 
+from datetime import datetime, timedelta
 from apscheduler.schedulers.background import BackgroundScheduler
 
 from app.db.session import SessionLocal
@@ -12,26 +11,42 @@ from app.utils.order_utils import ORDER_CUTOFF, INDIA_TIMEZONE
 scheduler = BackgroundScheduler(timezone=INDIA_TIMEZONE)
 
 
-def run_daily_settlement():
+def get_last_closed_cycle(now: datetime):
+    """
+    Return the most recent completed settlement cycle.
+
+    If the current time is before today's cutoff,
+    use yesterday's cutoff.
+
+    If the current time is after today's cutoff,
+    use today's cutoff.
+    """
+    today_cutoff = datetime.combine(
+        now.date(),
+        ORDER_CUTOFF,
+        tzinfo=INDIA_TIMEZONE,
+    )
+
+    if now < today_cutoff:
+        cycle_end = today_cutoff - timedelta(days=1)
+    else:
+        cycle_end = today_cutoff
+
+    cycle_start = cycle_end - timedelta(days=1)
+
+    return cycle_start, cycle_end
+
+
+def settle_cycle(cycle_start: datetime, cycle_end: datetime):
+    """Settle all communities for a specific closed cycle."""
     db = SessionLocal()
 
-    def run_daily_settlement():
-        print("AUTOMATIC SETTLEMENT JOB TRIGGERED")
-
-        db = SessionLocal()
-
     try:
-        now = datetime.now(INDIA_TIMEZONE)
-
-        # The cycle that just closed at the configured cutoff time
-        cycle_end = datetime.combine(
-            now.date(),
-            ORDER_CUTOFF,
-            tzinfo=INDIA_TIMEZONE
+        print(
+            f"Settlement started for cycle "
+            f"{cycle_start} to {cycle_end}"
         )
-        cycle_start = cycle_end - timedelta(days=1)
 
-        # Find communities that have orders in the closed cycle
         communities = (
             db.query(Order.community_id)
             .filter(Order.order_date >= cycle_start)
@@ -40,6 +55,10 @@ def run_daily_settlement():
             .all()
         )
 
+        if not communities:
+            print("No orders found for this settlement cycle.")
+            return
+
         for (community_id,) in communities:
             try:
                 result = settle_community_orders(
@@ -47,26 +66,37 @@ def run_daily_settlement():
                     community_id,
                     cycle_start,
                 )
-                print(f"Settlement result: {result}")
 
-            except Exception as e:
+                print(
+                    f"Community {community_id} settlement result: "
+                    f"{result}"
+                )
+
+            except Exception as error:
                 db.rollback()
                 print(
                     f"Settlement failed for community "
-                    f"{community_id}: {e}"
+                    f"{community_id}: {error}"
                 )
 
-        print(
-            f"Settlement job completed for cycle "
-            f"{cycle_start} to {cycle_end}"
-        )
+        print("Settlement job completed.")
 
-    except Exception as e:
+    except Exception as error:
         db.rollback()
-        print(f"Settlement scheduler failed: {e}")
+        print(f"Settlement scheduler failed: {error}")
 
     finally:
         db.close()
+
+
+def run_daily_settlement():
+    print("AUTOMATIC SETTLEMENT JOB TRIGGERED")
+
+    now = datetime.now(INDIA_TIMEZONE)
+
+    cycle_start, cycle_end = get_last_closed_cycle(now)
+
+    settle_cycle(cycle_start, cycle_end)
 
 
 def start_scheduler():
@@ -79,11 +109,13 @@ def start_scheduler():
         hour=ORDER_CUTOFF.hour,
         minute=ORDER_CUTOFF.minute,
         id="daily_bulk_settlement",
-        replace_existing=True
+        replace_existing=True,
+        misfire_grace_time=12 * 60 * 60,
+        coalesce=True,
+        max_instances=1,
     )
 
     scheduler.start()
-    print("Bulk settlement scheduler started")
 
     job = scheduler.get_job("daily_bulk_settlement")
 

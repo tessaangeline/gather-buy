@@ -9,4 +9,21 @@ const api = axios.create({
   },
 });
 
+// Handle authentication errors globally
+api.interceptors.response.use(
+  (response) => response,
+
+  (error) => {
+    if (error.response?.status === 401) {
+      const currentPath = window.location.pathname;
+
+      if (currentPath !== "/login") {
+        window.location.href = "/login";
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
+
 export default api;

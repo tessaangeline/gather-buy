@@ -1,4 +1,3 @@
-
 import api from "../../../services/api";
 
 export interface BulkOrderProduct {
@@ -81,17 +80,19 @@ export const dispatchBulkOrder = async (
   return response.data;
 };
 
-// Fetch paginated and sorted bulk-order cycles
+// Fetch bulk-order cycles, optionally filtered by cycle closing date (IST).
 export const getBulkOrderCycles = async (
   page: number = 1,
   pageSize: number = 10,
-  sortBy: string = "newest"
+  sortBy: string = "newest",
+  cycleDate?: string
 ): Promise<BulkOrderCyclePage> => {
   const response = await api.get("/orders/bulk/cycles", {
     params: {
       page,
       page_size: pageSize,
       sort_by: sortBy,
+      ...(cycleDate ? { cycle_date: cycleDate } : {}),
     },
   });
 

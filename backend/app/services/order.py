@@ -1,5 +1,5 @@
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
 from decimal import Decimal, ROUND_HALF_UP
 from collections import defaultdict
 from math import ceil
@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 from sqlalchemy import update, func
 
 from app.repositories.user import deduct_wallet_balance
-
 from app.repositories.order import (
     create_order,
     create_order_items,
@@ -21,18 +20,18 @@ from app.repositories.order import (
     get_order_by_id_for_update,
     get_all_bulk_order_cycles,
 )
-
 from app.schemas.bulk_order import (
     BulkOrderResponse,
     BulkOrderProductResponse,
     BulkOrderCycleResponse,
     BulkOrderCyclePageResponse,
 )
-
 from app.models.user import User, UserRole
 from app.models.order_item import OrderItem
 from app.models.product import Product
 from app.models.order import Order, OrderStatus
+from app.models.community import Community
+
 
 from app.utils.order_utils import (
     INDIA_TIMEZONE,
@@ -1021,7 +1020,8 @@ def list_supplier_bulk_order_cycles(
     current_user: User,
     page: int = 1,
     page_size: int = 10,
-    sort_by: str = "newest"
+    sort_by: str = "newest",
+    cycle_date: date | None = None
 ):
 
     if current_user.role != UserRole.SUPPLIER:
@@ -1043,7 +1043,8 @@ def list_supplier_bulk_order_cycles(
         db,
         page,
         page_size,
-        sort_by
+        sort_by,
+        cycle_date
     )
 
     results = []
@@ -1080,3 +1081,4 @@ def list_supplier_bulk_order_cycles(
             else 0
         )
     )
+

@@ -14,6 +14,7 @@ from app.models.refresh_token import RefreshToken
 from app.repositories.refresh_token import get_refresh_token_by_hash
 
 
+
 def login_user(
     db: Session,
     email: str,
@@ -47,7 +48,18 @@ def login_user(
         days=settings.REFRESH_TOKEN_EXPIRE_DAYS
     )
 
-    # 7. Store only the refresh-token hash
+    # 7. Revoke previous active refresh tokens for this user
+    now = datetime.now(timezone.utc)
+
+    db.query(RefreshToken).filter(
+        RefreshToken.user_id == user.id,
+        RefreshToken.revoked_at.is_(None)
+    ).update(
+        {"revoked_at": now},
+        synchronize_session=False
+    )
+
+    # 8. Store the new refresh-token hash
     token_record = RefreshToken(
         user_id=user.id,
         token_hash=hash_refresh_token(refresh_token),
@@ -56,14 +68,16 @@ def login_user(
 
     db.add(token_record)
 
+    # 9. Commit revocation and new token together
     try:
         db.commit()
     except Exception:
         db.rollback()
         raise
 
-    # Return original refresh token only to the route.
+    # Return original refresh token only to the route
     return user, access_token, refresh_token
+
 
 def logout_user(db: Session, refresh_token: str | None):
     if not refresh_token:

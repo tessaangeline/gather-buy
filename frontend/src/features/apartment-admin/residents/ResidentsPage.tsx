@@ -546,7 +546,7 @@ function ResidentsPage() {
                 </button>
               </div>
 
-              <form onSubmit={handleSubmit}>
+              <form autoComplete ="off" onSubmit={handleSubmit}>
                 <label htmlFor="resident-full-name">
                   Full Name *
                 </label>
@@ -572,6 +572,7 @@ function ResidentsPage() {
                 <input
                   id="resident-email"
                   type="email"
+                  autoComplete="off"
                   value={form.email}
                   onChange={(event) =>
                     setForm({
@@ -592,6 +593,7 @@ function ResidentsPage() {
                     <input
                       id="resident-password"
                       type="password"
+                      autoComplete="new-password"
                       value={form.password}
                       onChange={(event) =>
                         setForm({

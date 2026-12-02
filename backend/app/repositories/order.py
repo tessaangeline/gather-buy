@@ -2,14 +2,15 @@
 from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy import func, distinct, literal_column
 
-from datetime import datetime 
-from types import SimpleNamespace
+from datetime import datetime, date 
+
 
 from app.utils.order_utils import get_cycle_window_for_order
 from app.models.order import Order
 from app.models.order_item import OrderItem
 from app.models.product import Product
 from app.models.community import Community
+from app.models.user import User
 
 def create_order(db: Session, order: Order) -> Order:
     db.add(order)
@@ -136,11 +137,13 @@ def get_orders_for_community_cycle_read(
     )
 
 
+
 def get_all_bulk_order_cycles(
     db: Session,
     page: int = 1,
     page_size: int = 10,
-    sort_by: str = "newest"
+    sort_by: str = "newest",
+    cycle_date: date | None = None
 ):
     # Convert the stored timestamp into IST local time.
     local_order_time = func.timezone(
@@ -148,7 +151,7 @@ def get_all_bulk_order_cycles(
         Order.order_date
     )
 
-    # Calculate the 9 PM cycle start.
+    # Calculate the 9 PM IST cycle start.
     cycle_start_local = (
         func.date_trunc(
             "day",
@@ -158,7 +161,7 @@ def get_all_bulk_order_cycles(
         + literal_column("INTERVAL '21 hours'")
     )
 
-    # Convert the local cycle start back into a timezone-aware timestamp.
+    # Convert local cycle start back into a timestamp.
     cycle_start = func.timezone(
         "Asia/Kolkata",
         cycle_start_local
@@ -169,7 +172,9 @@ def get_all_bulk_order_cycles(
             Order.community_id,
             Community.name.label("community_name"),
             cycle_start,
-            func.count(distinct(Order.id)).label("total_orders"),
+            func.count(
+                distinct(Order.id)
+            ).label("total_orders"),
             func.count(
                 distinct(Order.resident_id)
             ).label("total_residents"),
@@ -178,7 +183,10 @@ def get_all_bulk_order_cycles(
             ).label("status_count"),
             func.min(Order.status).label("single_status")
         )
-        .join(Community, Community.id == Order.community_id)
+        .join(
+            Community,
+            Community.id == Order.community_id
+        )
         .group_by(
             Order.community_id,
             Community.name,
@@ -186,12 +194,21 @@ def get_all_bulk_order_cycles(
         )
     )
 
-    # Count the number of community-cycle groups.
+    # Filter by the cycle's closing date in IST.
+    if cycle_date is not None:
+        grouped_query = grouped_query.filter(
+            func.date(
+                cycle_start_local
+                + literal_column("INTERVAL '1 day'")
+            ) == cycle_date
+        )
+
+    # Count filtered community-cycle groups.
     total = (
         db.query(func.count())
         .select_from(grouped_query.subquery())
         .scalar()
-    )
+    ) or 0
 
     # Whitelist sorting options.
     sort_options = {
@@ -199,8 +216,12 @@ def get_all_bulk_order_cycles(
         "oldest": cycle_start.asc(),
         "community_asc": Community.name.asc(),
         "community_desc": Community.name.desc(),
-        "most_orders": func.count(distinct(Order.id)).desc(),
-        "fewest_orders": func.count(distinct(Order.id)).asc()
+        "most_orders": func.count(
+            distinct(Order.id)
+        ).desc(),
+        "fewest_orders": func.count(
+            distinct(Order.id)
+        ).asc()
     }
 
     sort_expression = sort_options.get(sort_by)
@@ -208,10 +229,13 @@ def get_all_bulk_order_cycles(
     if sort_expression is None:
         raise ValueError("Invalid sorting option")
 
-    # Stable secondary ordering.
+    # Apply sorting and pagination.
     results = (
         grouped_query
-        .order_by(sort_expression, Order.community_id.asc())
+        .order_by(
+            sort_expression,
+            Order.community_id.asc()
+        )
         .offset((page - 1) * page_size)
         .limit(page_size)
         .all()
@@ -238,3 +262,4 @@ def get_orders_for_community_cycle(
         .with_for_update(of=Order)
         .all()
     )
+

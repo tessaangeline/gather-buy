@@ -55,51 +55,56 @@ def login(
         )
 
 
+
+
 @router.post("/refresh")
 def refresh(
     response: Response,
     refresh_token: str | None = Cookie(default=None),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     if not refresh_token:
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Refresh token missing"
+            status_code=401,
+            detail="Refresh token missing",
         )
 
     try:
         access_token, new_refresh_token = refresh_user_session(
             db,
-            refresh_token
+            refresh_token,
         )
 
-        response.set_cookie(
-            key="access_token",
-            value=access_token,
-            httponly=True,
-            secure=False,
-            samesite="lax",
-            max_age=30 * 60,
-            path="/"
-        )
-
-        response.set_cookie(
-            key="refresh_token",
-            value=new_refresh_token,
-            httponly=True,
-            secure=False,
-            samesite="lax",
-            max_age=7 * 24 * 60 * 60,
-            path="/auth"
-        )
-
-        return {"message": "Tokens refreshed successfully"}
-
-    except ValueError:
+    except ValueError as e:
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired refresh token"
+            status_code=401,
+            detail=str(e),
         )
+
+    # Set the new access token
+    response.set_cookie(
+        key="access_token",
+        value=access_token,
+        httponly=True,
+        secure=False,  # True in production with HTTPS
+        samesite="lax",
+        max_age=30 * 60,
+        path="/",
+    )
+
+    # Set the new refresh token
+    response.set_cookie(
+        key="refresh_token",
+        value=new_refresh_token,
+        httponly=True,
+        secure=False,  # True in production with HTTPS
+        samesite="lax",
+        max_age=7 * 24 * 60 * 60,
+        path="/auth",
+    )
+
+    return {"message": "Tokens refreshed successfully"}
+
 
 @router.post("/logout")
 def logout(
