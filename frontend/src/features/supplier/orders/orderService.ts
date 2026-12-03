@@ -50,20 +50,6 @@ export const getBulkOrders = async (
   return response.data;
 };
 
-// Manually settle a closed bulk-order cycle
-export const settleBulkOrder = async (
-  communityId: number,
-  cycleStart: string
-) => {
-  const response = await api.post("/orders/bulk/settle", null, {
-    params: {
-      community_id: communityId,
-      cycle_start: cycleStart,
-    },
-  });
-
-  return response.data;
-};
 
 // Dispatch a confirmed community bulk order
 export const dispatchBulkOrder = async (

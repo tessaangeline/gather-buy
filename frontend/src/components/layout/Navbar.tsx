@@ -16,7 +16,7 @@ function Navbar({
   onMenuClick,
   isMobileMenuOpen,
 }: NavbarProps) {
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
 

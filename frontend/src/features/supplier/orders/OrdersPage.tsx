@@ -8,7 +8,6 @@ import DashboardLayout from "../../../components/layout/DashboardLayout";
 import {
   getBulkOrders,
   getBulkOrderCycles,
-  settleBulkOrder,
   dispatchBulkOrder,
 } from "./orderService";
 
@@ -152,75 +151,59 @@ function OrdersPage() {
     }
   };
 
-  // Settlement and dispatch actions.
-  const handleAction = async (action: "settle" | "dispatch") => {
-    if (!bulkOrder || actionLoading) return;
+  // Dispatch confirmed bulk orders.
+const handleAction = async () => {
+  if (!bulkOrder || actionLoading) return;
 
-    const cycleClosed = isCycleClosed(bulkOrder.cycle_end);
+  if (!isCycleClosed(bulkOrder.cycle_end)) {
+    toast.error("This order cycle is still active.");
+    return;
+  }
 
-    if (!cycleClosed) {
-      toast.error("This order cycle is still active.");
-      return;
-    }
+  if (bulkOrder.status !== "CONFIRMED") {
+    toast.error("Only confirmed bulk orders can be dispatched.");
+    return;
+  }
 
-    if (action === "settle" && bulkOrder.status !== "PENDING") {
-      toast.error("Only pending bulk orders can be settled.");
-      return;
-    }
+  try {
+    setActionLoading(true);
 
-    if (action === "dispatch" && bulkOrder.status !== "CONFIRMED") {
-      toast.error("Only confirmed bulk orders can be dispatched.");
-      return;
-    }
+    const response = await dispatchBulkOrder(
+      bulkOrder.community_id,
+      bulkOrder.cycle_start
+    );
 
+    toast.success(
+      response?.message || "Bulk order dispatched successfully."
+    );
+
+    // Refresh the selected bulk order.
     try {
-      setActionLoading(true);
-
-      const response =
-        action === "settle"
-          ? await settleBulkOrder(
-              bulkOrder.community_id,
-              bulkOrder.cycle_start
-            )
-          : await dispatchBulkOrder(
-              bulkOrder.community_id,
-              bulkOrder.cycle_start
-            );
-
-      toast.success(
-        response?.message ||
-          (action === "settle"
-            ? "Bulk order settled successfully."
-            : "Bulk order dispatched successfully.")
+      const updatedOrder = await getBulkOrders(
+        bulkOrder.community_id,
+        bulkOrder.cycle_start
       );
 
-      // Refresh the selected bulk order.
-      try {
-        const updatedOrder = await getBulkOrders(
-          bulkOrder.community_id,
-          bulkOrder.cycle_start
-        );
-
-        setBulkOrder(updatedOrder);
-      } catch (refreshError: unknown) {
-        toast.error(
-          getErrorMessage(
-            refreshError,
-            "The action succeeded, but the order details could not be refreshed."
-          )
-        );
-      }
-
-      // Refresh the order cycle list.
-      await fetchCycles();
-    } catch (error: unknown) {
+      setBulkOrder(updatedOrder);
+    } catch (refreshError: unknown) {
       toast.error(
-        getErrorMessage(error, "Unable to process bulk order.")
+        getErrorMessage(
+          refreshError,
+          "The action succeeded, but the order details could not be refreshed."
+        )
       );
-    } finally {
-      setActionLoading(false);
     }
-  };
+
+    // Refresh the order cycle list.
+    await fetchCycles();
+  } catch (error: unknown) {
+    toast.error(
+      getErrorMessage(error, "Unable to process bulk order.")
+    );
+  } finally {
+    setActionLoading(false);
+  }
+};
 
   const selectedCycleClosed = bulkOrder
     ? isCycleClosed(bulkOrder.cycle_end)
@@ -520,33 +503,14 @@ function OrdersPage() {
               <p className="orders-empty">No products found.</p>
             )}
 
-            {/* Settlement and Dispatch Actions */}
+            {/* Dispatch Actions */}
             <div className="bulk-order-actions">
-              {bulkOrder.status === "PENDING" && (
-                selectedCycleClosed ? (
-                  <button
-                    type="button"
-                    className="confirm-button"
-                    onClick={() => handleAction("settle")}
-                    disabled={
-                      actionLoading || bulkOrder.products.length === 0
-                    }
-                  >
-                    {actionLoading ? "Settling..." : "Settle Bulk Order"}
-                  </button>
-                ) : (
-                  <p className="orders-warning">
-                    This cycle is still active. Settlement will be available
-                    after 9 PM.
-                  </p>
-                )
-              )}
 
               {bulkOrder.status === "CONFIRMED" && (
                 <button
                   type="button"
                   className="dispatch-button"
-                  onClick={() => handleAction("dispatch")}
+                  onClick={() => handleAction()}
                   disabled={
                     actionLoading ||
                     bulkOrder.products.length === 0 ||

@@ -1,6 +1,13 @@
 
+import logging
 from datetime import datetime, timedelta
+
 from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.events import (
+    EVENT_JOB_ERROR,
+    EVENT_JOB_MISSED,
+    EVENT_JOB_EXECUTED,
+)
 
 from app.db.session import SessionLocal
 from app.models.order import Order
@@ -8,18 +15,16 @@ from app.services.order import settle_community_orders
 from app.utils.order_utils import ORDER_CUTOFF, INDIA_TIMEZONE
 
 
-scheduler = BackgroundScheduler(timezone=INDIA_TIMEZONE)
+logger = logging.getLogger(__name__)
+
+scheduler = BackgroundScheduler(
+    timezone=INDIA_TIMEZONE
+)
 
 
 def get_last_closed_cycle(now: datetime):
     """
-    Return the most recent completed settlement cycle.
-
-    If the current time is before today's cutoff,
-    use yesterday's cutoff.
-
-    If the current time is after today's cutoff,
-    use today's cutoff.
+    Return the most recently closed 9 PM to 9 PM cycle.
     """
     today_cutoff = datetime.combine(
         now.date(),
@@ -37,14 +42,22 @@ def get_last_closed_cycle(now: datetime):
     return cycle_start, cycle_end
 
 
-def settle_cycle(cycle_start: datetime, cycle_end: datetime):
+def settle_cycle(
+    cycle_start: datetime,
+    cycle_end: datetime,
+):
     """Settle all communities for a specific closed cycle."""
+
     db = SessionLocal()
 
+    successful_communities = 0
+    failed_communities = 0
+
     try:
-        print(
-            f"Settlement started for cycle "
-            f"{cycle_start} to {cycle_end}"
+        logger.info(
+            "Settlement started. Cycle: %s to %s",
+            cycle_start,
+            cycle_end,
         )
 
         communities = (
@@ -56,8 +69,17 @@ def settle_cycle(cycle_start: datetime, cycle_end: datetime):
         )
 
         if not communities:
-            print("No orders found for this settlement cycle.")
+            logger.info(
+                "No orders found for cycle %s to %s",
+                cycle_start,
+                cycle_end,
+            )
             return
+
+        logger.info(
+            "Found %s communities for settlement",
+            len(communities),
+        )
 
         for (community_id,) in communities:
             try:
@@ -67,41 +89,93 @@ def settle_cycle(cycle_start: datetime, cycle_end: datetime):
                     cycle_start,
                 )
 
-                print(
-                    f"Community {community_id} settlement result: "
-                    f"{result}"
+                db.commit()
+
+                successful_communities += 1
+
+                logger.info(
+                    "Community %s settlement result: %s",
+                    community_id,
+                    result,
                 )
 
-            except Exception as error:
+            except Exception:
                 db.rollback()
-                print(
-                    f"Settlement failed for community "
-                    f"{community_id}: {error}"
+                failed_communities += 1
+
+                logger.exception(
+                    "Settlement failed for community %s",
+                    community_id,
                 )
 
-        print("Settlement job completed.")
+        logger.info(
+            "Settlement finished. Successful: %s, Failed: %s",
+            successful_communities,
+            failed_communities,
+        )
 
-    except Exception as error:
+    except Exception:
         db.rollback()
-        print(f"Settlement scheduler failed: {error}")
+        logger.exception("Settlement scheduler failed")
 
     finally:
         db.close()
 
 
 def run_daily_settlement():
-    print("AUTOMATIC SETTLEMENT JOB TRIGGERED")
+    logger.info("AUTOMATIC SETTLEMENT JOB TRIGGERED")
 
     now = datetime.now(INDIA_TIMEZONE)
 
+    logger.info("Current IST time: %s", now)
+
     cycle_start, cycle_end = get_last_closed_cycle(now)
+
+    logger.info(
+        "Closed cycle selected: %s to %s",
+        cycle_start,
+        cycle_end,
+    )
 
     settle_cycle(cycle_start, cycle_end)
 
 
+def scheduler_event_listener(event):
+    if event.code == EVENT_JOB_ERROR:
+        logger.error(
+            "Scheduler job crashed. Job ID: %s",
+            event.job_id,
+            exc_info=(
+                event.exception_type,
+                event.exception,
+                event.traceback,
+            ),
+        )
+
+    elif event.code == EVENT_JOB_MISSED:
+        logger.warning(
+            "Scheduler missed its scheduled run. Job ID: %s",
+            event.job_id,
+        )
+
+    elif event.code == EVENT_JOB_EXECUTED:
+        logger.info(
+            "Scheduler job execution completed. Job ID: %s",
+            event.job_id,
+        )
+
+
 def start_scheduler():
     if scheduler.running:
+        logger.info("Scheduler is already running")
         return
+
+    scheduler.add_listener(
+        scheduler_event_listener,
+        EVENT_JOB_ERROR
+        | EVENT_JOB_MISSED
+        | EVENT_JOB_EXECUTED,
+    )
 
     scheduler.add_job(
         run_daily_settlement,
@@ -117,8 +191,16 @@ def start_scheduler():
 
     scheduler.start()
 
-    job = scheduler.get_job("daily_bulk_settlement")
+    job = scheduler.get_job(
+        "daily_bulk_settlement"
+    )
 
-    print("Bulk settlement scheduler started")
-    print(f"Configured cutoff: {ORDER_CUTOFF}")
-    print(f"Next scheduled run: {job.next_run_time}")
+    logger.info("Bulk settlement scheduler started")
+    logger.info("Configured cutoff: %s IST", ORDER_CUTOFF)
+    logger.info("Next scheduled run: %s", job.next_run_time)
+
+
+def stop_scheduler():
+    if scheduler.running:
+        scheduler.shutdown()
+        logger.info("Bulk settlement scheduler stopped")

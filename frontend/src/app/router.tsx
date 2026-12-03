@@ -62,21 +62,6 @@ function LoginRoute() {
   return <LoginPage />;
 }
 
-// Temporary page until we build the real dashboards
-function DashboardPlaceholder() {
-  const { user, logout } = useAuth();
-
-  return (
-    <main style={{ padding: "40px" }}>
-      <h1>Welcome to Gather Buy</h1>
-      <p>Hello, {user?.full_name}!</p>
-      <p>Your role: {user?.role}</p>
-
-      <button onClick={logout}>Logout</button>
-    </main>
-  );
-}
-
 function AppRouter() {
   return (
     <BrowserRouter>

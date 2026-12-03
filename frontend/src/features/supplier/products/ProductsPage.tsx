@@ -396,9 +396,37 @@ function ProductsPage() {
     setOpenActionMenu(productId);
   };
 
+  // Search automatically as the user types, with a short debounce.
+  // This avoids sending a request for every single keystroke.
+  const initialSearchEffect = useRef(true);
+  const searchDebounceRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    // The existing page effect handles the initial load.
+    if (initialSearchEffect.current) {
+      initialSearchEffect.current = false;
+      return;
+    }
+
+    searchDebounceRef.current = window.setTimeout(() => {
+      // Start from page 1 whenever the search query changes.
+      if (currentPage !== 1) {
+        setCurrentPage(1);
+      } else {
+        fetchProducts(1, searchTerm.trim(), availabilityFilter);
+      }
+    }, 350);
+
+    return () => {
+      if (searchDebounceRef.current !== undefined) {
+        window.clearTimeout(searchDebounceRef.current);
+      }
+    };
+  }, [searchTerm]);
+
   // Fetch data when the current page changes.
   useEffect(() => {
-    fetchProducts(currentPage, searchTerm, availabilityFilter);
+    fetchProducts(currentPage, searchTerm.trim(), availabilityFilter);
   }, [currentPage]);
 
   useEffect(() => {
@@ -409,14 +437,18 @@ function ProductsPage() {
   useEffect(() => {
       if (!stockProduct) return;
 
-      const timer = window.setTimeout(() => {
+      searchDebounceRef.current = window.setTimeout(() => {
         stockFormRef.current?.scrollIntoView({
           behavior: "smooth",
           block: "center",
         });
       }, 100);
 
-      return () => window.clearTimeout(timer);
+      return () => {
+        if (searchDebounceRef.current !== null) {
+          window.clearTimeout(searchDebounceRef.current);
+        }
+      };
     }, [stockProduct]);
 
     useEffect(() => {
@@ -864,8 +896,11 @@ function ProductsPage() {
               onChange={(event) => setSearchTerm(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
+                  if (searchDebounceRef.current !== undefined) {
+                    window.clearTimeout(searchDebounceRef.current);
+                  }
                   setCurrentPage(1);
-                  fetchProducts(1, searchTerm, availabilityFilter);
+                  fetchProducts(1, searchTerm.trim(), availabilityFilter);
                 }
               }}
             />
@@ -874,8 +909,11 @@ function ProductsPage() {
               type="button"
               className="product-search-button"
               onClick={() => {
+                if (searchDebounceRef.current !== undefined) {
+                  window.clearTimeout(searchDebounceRef.current);
+                }
                 setCurrentPage(1);
-                fetchProducts(1, searchTerm, availabilityFilter);
+                fetchProducts(1, searchTerm.trim(), availabilityFilter);
               }}
             >
               Search
@@ -906,6 +944,9 @@ function ProductsPage() {
             type="button"
             className="clear-filters-btn"
             onClick={() => {
+              if (searchDebounceRef.current !== undefined) {
+                window.clearTimeout(searchDebounceRef.current);
+              }
               setSearchTerm("");
               setAvailabilityFilter("");
               setCurrentPage(1);
