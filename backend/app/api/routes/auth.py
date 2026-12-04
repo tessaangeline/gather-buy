@@ -4,11 +4,12 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user, require_roles
 from app.db.session import get_db
-from app.schemas.auth import LoginRequest, LoginResponse
+from app.schemas.auth import LoginRequest, LoginResponse, SetPasswordRequest
 from app.schemas.user import UserResponse
 from app.services.auth import login_user, logout_user
 from app.services.refresh_token_service import refresh_user_session
 from app.models.user import User, UserRole
+from app.services.invitation import set_invitation_password
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -136,3 +137,24 @@ def logout(
 def get_me(current_user: User = Depends(get_current_user)):
     return current_user
 
+@router.post("/set-password")
+def set_password(
+    data: SetPasswordRequest,
+    db: Session = Depends(get_db)
+):
+    try:
+        set_invitation_password(
+            db=db,
+            token=data.token,
+            new_password=data.new_password
+        )
+
+        return {
+            "message": "Password set successfully. You can now log in."
+        }
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc)
+        )

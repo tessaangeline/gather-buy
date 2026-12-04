@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models.user import User, UserRole
-from app.schemas.user import UserCreate, UserResponse, UserUpdate, UserStatusUpdate
+from app.schemas.user import UserCreate, UserResponse, UserUpdate, UserStatusUpdate, UserInvite
 from app.api.dependencies import require_roles
 from app.services.user import (
     register_user,
@@ -16,6 +16,7 @@ from app.services.user import (
     SupplierAlreadyExistsError,
     delete_user_by_id,
 )
+from app.services.invitation import invite_user, resend_invitation
 
 
 router = APIRouter(prefix="/users", tags=["Users"])
@@ -67,6 +68,76 @@ def create_user_api(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc)
         )
+
+@router.post(
+    "/invite",
+    response_model=UserResponse,
+    status_code=status.HTTP_201_CREATED
+)
+async def invite_user_api(
+    user_data: UserInvite,
+    current_user: User = Depends(
+        require_roles(
+            UserRole.SUPER_ADMIN,
+            UserRole.APARTMENT_ADMIN
+        )
+    ),
+    db: Session = Depends(get_db)
+):
+    try:
+        user = await invite_user(
+            db=db,
+            current_user=current_user,
+            full_name=user_data.full_name,
+            email=str(user_data.email),
+            role=user_data.role,
+            community_id=user_data.community_id,
+            flat_number=user_data.flat_number
+        )
+
+        return user
+
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+
+    except SupplierAlreadyExistsError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/{user_id}/resend-invitation")
+async def resend_invitation_api(
+    user_id: int,
+    current_user: User = Depends(
+        require_roles(
+            UserRole.SUPER_ADMIN,
+            UserRole.APARTMENT_ADMIN
+        )
+    ),
+    db: Session = Depends(get_db)
+):
+    try:
+        await resend_invitation(
+            db=db,
+            current_user=current_user,
+            user_id=user_id
+        )
+
+        return {
+            "message": "Invitation email sent successfully"
+        }
+
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
     
 @router.get("/apartment-admins", response_model=list[UserResponse])
 def get_apartment_admins_api(

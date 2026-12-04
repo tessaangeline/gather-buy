@@ -9,6 +9,7 @@ import {
   getApartmentAdmins,
   updateApartmentAdminStatus,
   createApartmentAdmin,
+  resendInvitation,
   updateUser,
   deleteUser,
   type ApartmentAdmin,
@@ -55,13 +56,14 @@ function ApartmentAdminsPage() {
   const [communities, setCommunities] = useState<Community[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Create form
   const [showForm, setShowForm] = useState(false);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [communityId, setCommunityId] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  // Edit form
   const [editingAdmin, setEditingAdmin] =
     useState<ApartmentAdmin | null>(null);
   const [editFullName, setEditFullName] = useState("");
@@ -69,9 +71,13 @@ function ApartmentAdminsPage() {
   const [editCommunityId, setEditCommunityId] = useState("");
   const [editSubmitting, setEditSubmitting] = useState(false);
 
+  // Action states
   const [updatingStatusId, setUpdatingStatusId] = useState<number | null>(null);
   const [deletingAdminId, setDeletingAdminId] = useState<number | null>(null);
+  const [resendingInvitationId, setResendingInvitationId] =
+    useState<number | null>(null);
 
+  // Action menu
   const [openActionMenu, setOpenActionMenu] = useState<number | null>(null);
 
   const [actionMenuPosition, setActionMenuPosition] = useState({
@@ -81,7 +87,6 @@ function ApartmentAdminsPage() {
 
   const actionMenuRef = useRef<HTMLDivElement>(null);
   const actionTriggerRef = useRef<HTMLButtonElement>(null);
-
 
   // Fetch apartment administrators
   const fetchAdmins = async () => {
@@ -122,6 +127,8 @@ function ApartmentAdminsPage() {
     fetchCommunities();
   }, []);
 
+  // Close action menu when clicking outside, pressing Escape,
+  // scrolling, or resizing the window.
   useEffect(() => {
     if (openActionMenu === null) return;
 
@@ -166,29 +173,18 @@ function ApartmentAdminsPage() {
     setEditingAdmin(null);
     setFullName("");
     setEmail("");
-    setPassword("");
     setCommunityId("");
     setShowForm((current) => !current);
   };
 
-  // Create an apartment administrator
+  // Create an apartment administrator and send invitation
   const handleCreateAdmin = async (
     event: FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
 
-    if (
-      !fullName.trim() ||
-      !email.trim() ||
-      !password ||
-      !communityId
-    ) {
+    if (!fullName.trim() || !email.trim() || !communityId) {
       toast.error("Please fill in all required fields.");
-      return;
-    }
-
-    if (password.length < 8) {
-      toast.error("Password must contain at least 8 characters.");
       return;
     }
 
@@ -198,18 +194,16 @@ function ApartmentAdminsPage() {
       await createApartmentAdmin({
         full_name: fullName.trim(),
         email: email.trim(),
-        password,
         role: "APARTMENT_ADMIN",
         community_id: Number(communityId),
       });
 
       setFullName("");
       setEmail("");
-      setPassword("");
       setCommunityId("");
       setShowForm(false);
 
-      toast.success("Apartment administrator created successfully.");
+      toast.success("Invitation email sent successfully.");
 
       await fetchAdmins();
     } catch (error: unknown) {
@@ -223,6 +217,28 @@ function ApartmentAdminsPage() {
       );
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // Resend invitation to an unverified administrator
+  const handleResendInvitation = async (admin: ApartmentAdmin) => {
+    if (resendingInvitationId !== null) return;
+
+    try {
+      setResendingInvitationId(admin.id);
+      setOpenActionMenu(null);
+
+      await resendInvitation(admin.id);
+
+      toast.success(`Invitation email sent to ${admin.email}.`);
+    } catch (error: unknown) {
+      console.error("Failed to resend invitation:", error);
+
+      toast.error(
+        getErrorMessage(error, "Unable to resend invitation email.")
+      );
+    } finally {
+      setResendingInvitationId(null);
     }
   };
 
@@ -353,6 +369,7 @@ function ApartmentAdminsPage() {
     }
   };
 
+  // Open or close the action menu
   const handleActionMenuToggle = (
     event: React.MouseEvent<HTMLButtonElement>,
     adminId: number
@@ -364,8 +381,8 @@ function ApartmentAdminsPage() {
 
     const rect = event.currentTarget.getBoundingClientRect();
 
-    const menuWidth = 210;
-    const menuHeight = 155;
+    const menuWidth = 230;
+    const menuHeight = 230;
     const spacing = 8;
 
     const spaceBelow = window.innerHeight - rect.bottom;
@@ -442,19 +459,6 @@ function ApartmentAdminsPage() {
               required
             />
 
-            <label htmlFor="admin-password">Initial Password</label>
-            <input
-              id="admin-password"
-              type="password"
-              name="new-admin-password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="Enter initial password"
-              minLength={8}
-              required
-            />
-
             <label htmlFor="admin-community">Community</label>
             <select
               id="admin-community"
@@ -486,7 +490,7 @@ function ApartmentAdminsPage() {
                 className="admin-submit-button"
                 disabled={submitting || communities.length === 0}
               >
-                {submitting ? "Creating..." : "Create Admin"}
+                {submitting ? "Sending invitation..." : "Create Admin"}
               </button>
             </div>
           </form>
@@ -618,6 +622,12 @@ function ApartmentAdminsPage() {
                         >
                           {admin.is_active ? "Active" : "Inactive"}
                         </span>
+
+                        {!admin.is_verified && (
+                          <span className="admin-status inactive">
+                            {" "}Pending verification
+                          </span>
+                        )}
                       </td>
 
                       <td>
@@ -633,7 +643,8 @@ function ApartmentAdminsPage() {
                             aria-haspopup="menu"
                             disabled={
                               updatingStatusId !== null ||
-                              deletingAdminId !== null
+                              deletingAdminId !== null ||
+                              resendingInvitationId !== null
                             }
                           >
                             ⋮
@@ -649,78 +660,93 @@ function ApartmentAdminsPage() {
         </div>
       </div>
 
+      {/* Action Menu */}
       {openActionMenu !== null &&
-  createPortal(
-    (() => {
-      const admin = admins.find(
-        (item) => item.id === openActionMenu
-      );
+        createPortal(
+          (() => {
+            const admin = admins.find(
+              (item) => item.id === openActionMenu
+            );
 
-      if (!admin) return null;
+            if (!admin) return null;
 
-      return (
-        <div
-          ref={actionMenuRef}
-          className="account-action-menu account-action-menu-portal"
-          style={{
-            top: `${actionMenuPosition.top}px`,
-            left: `${actionMenuPosition.left}px`,
-          }}
-          role="menu"
-        >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              handleEditClick(admin);
-              setOpenActionMenu(null);
-            }}
-          >
-            <span>✎</span>
-            Edit Administrator
-          </button>
+            return (
+              <div
+                ref={actionMenuRef}
+                className="account-action-menu account-action-menu-portal"
+                style={{
+                  top: `${actionMenuPosition.top}px`,
+                  left: `${actionMenuPosition.left}px`,
+                }}
+                role="menu"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    handleEditClick(admin);
+                    setOpenActionMenu(null);
+                  }}
+                >
+                  <span>✎</span>
+                  Edit Administrator
+                </button>
 
-          <button
-            type="button"
-            role="menuitem"
-            className={
-              admin.is_active
-                ? "danger-action"
-                : "success-action"
-            }
-            onClick={() => {
-              setOpenActionMenu(null);
-              handleStatusChange(admin);
-            }}
-          >
-            <span>{admin.is_active ? "⊘" : "✓"}</span>
-            {admin.is_active
-              ? "Deactivate Administrator"
-              : "Activate Administrator"}
-          </button>
+                {!admin.is_verified && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={resendingInvitationId !== null}
+                    onClick={() => handleResendInvitation(admin)}
+                  >
+                    <span>✉</span>
+                    {resendingInvitationId === admin.id
+                      ? "Sending invitation..."
+                      : "Resend Invitation"}
+                  </button>
+                )}
 
-          <div className="account-action-menu-divider" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={
+                    admin.is_active
+                      ? "danger-action"
+                      : "success-action"
+                  }
+                  onClick={() => {
+                    setOpenActionMenu(null);
+                    handleStatusChange(admin);
+                  }}
+                >
+                  <span>{admin.is_active ? "⊘" : "✓"}</span>
+                  {admin.is_active
+                    ? "Deactivate Administrator"
+                    : "Activate Administrator"}
+                </button>
 
-          <button
-            type="button"
-            role="menuitem"
-            className="danger-action"
-            disabled={deletingAdminId !== null}
-            onClick={() => {
-              setOpenActionMenu(null);
-              handleDeleteAdmin(admin);
-            }}
-          >
-            <span>⌫</span>
-            {deletingAdminId === admin.id
-              ? "Deleting..."
-              : "Delete Administrator"}
-          </button>
-        </div>
-      );
-    })(),
-    document.body
-  )}
+                <div className="account-action-menu-divider" />
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="danger-action"
+                  disabled={deletingAdminId !== null}
+                  onClick={() => {
+                    setOpenActionMenu(null);
+                    handleDeleteAdmin(admin);
+                  }}
+                >
+                  <span>⌫</span>
+                  {deletingAdminId === admin.id
+                    ? "Deleting..."
+                    : "Delete Administrator"}
+                </button>
+              </div>
+            );
+          })(),
+          document.body
+        )}
     </DashboardLayout>
   );
 }

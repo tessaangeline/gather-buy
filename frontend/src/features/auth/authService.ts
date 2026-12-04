@@ -36,3 +36,15 @@ export const refreshSession = async () => {
   const response = await api.post("/auth/refresh");
   return response.data;
 };
+
+export const setPassword = async (
+  token: string,
+  newPassword: string
+) => {
+  const response = await api.post("/auth/set-password", {
+    token,
+    new_password: newPassword,
+  });
+
+  return response.data;
+};

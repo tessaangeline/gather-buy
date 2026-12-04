@@ -32,7 +32,10 @@ def login_user(
 
     # 3. Check whether account is active
     if not user.is_active:
-        raise ValueError("Invalid email or password")
+        raise ValueError("This account has been deactivated. Please contact your administrator.")
+
+    if not user.is_verified:
+        raise ValueError("Please verify your account using the invitation link sent to your email.")
 
     # 4. Generate access token
     access_token = create_access_token({

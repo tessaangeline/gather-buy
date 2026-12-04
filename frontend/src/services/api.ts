@@ -17,7 +17,15 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       const currentPath = window.location.pathname;
 
-      if (currentPath !== "/login") {
+      // Public pages should not trigger a login redirect
+      const publicRoutes = [
+        "/login",
+        "/set-password",
+      ];
+
+      const isPublicRoute = publicRoutes.includes(currentPath);
+
+      if (!isPublicRoute) {
         window.location.href = "/login";
       }
     }

@@ -9,12 +9,11 @@ export interface ApartmentAdmin {
   is_active: boolean;
   community_id: number | null;
   flat_number: string | null;
+  is_verified: boolean;
 }
-
 export interface CreateApartmentAdminData {
   full_name: string;
   email: string;
-  password: string;
   role: "APARTMENT_ADMIN";
   community_id: number;
 }
@@ -27,12 +26,12 @@ export interface Supplier {
   is_active: boolean;
   community_id: number | null;
   flat_number: string | null;
+  is_verified: boolean;
 }
 
 export interface CreateSupplierData {
   full_name: string;
   email: string;
-  password: string;
   role: "SUPPLIER";
 }
 
@@ -50,7 +49,7 @@ export const getSuppliers = async (): Promise<Supplier[]> => {
 export const createSupplier = async (
   data: CreateSupplierData
 ): Promise<Supplier> => {
-  const response = await api.post("/users/", data);
+  const response = await api.post("/users/invite", data);
   return response.data;
 };
 
@@ -74,7 +73,7 @@ export const getApartmentAdmins = async (): Promise<ApartmentAdmin[]> => {
 export const createApartmentAdmin = async (
   data: CreateApartmentAdminData
 ): Promise<ApartmentAdmin> => {
-  const response = await api.post("/users/", data);
+  const response = await api.post("/users/invite", data);
   return response.data;
 };
 
@@ -102,4 +101,10 @@ export const deleteUser = async (
   userId: number
 ): Promise<void> => {
   await api.delete(`/users/${userId}`);
+};
+
+export const resendInvitation = async (
+  userId: number
+): Promise<void> => {
+  await api.post(`/users/${userId}/resend-invitation`);
 };

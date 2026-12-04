@@ -25,6 +25,13 @@ def create_user(db: Session, user_data: dict) -> User:
 
     return user
 
+
+def create_user_without_commit(db: Session, user_data: dict) -> User:
+    user = User(**user_data)
+    db.add(user)
+    db.flush()
+    return user
+
 def get_user_by_id(db: Session, user_id: int) -> User | None:
     return db.query(User).filter(User.id == user_id).first()
 

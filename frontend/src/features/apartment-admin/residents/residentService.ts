@@ -9,12 +9,12 @@ export interface Resident {
   community_id: number | null;
   flat_number: string | null;
   wallet_balance: number | string | null;
+  is_verified: boolean;
 }
 
 export interface CreateResidentData {
   full_name: string;
   email: string;
-  password: string;
   role: "RESIDENT";
   flat_number: string;
 }
@@ -35,7 +35,7 @@ export const getResidents = async (): Promise<Resident[]> => {
 export const createResident = async (
   data: CreateResidentData
 ): Promise<Resident> => {
-  const response = await api.post("/users/", data);
+  const response = await api.post("/users/invite", data);
   return response.data;
 };
 
@@ -57,4 +57,10 @@ export const updateResidentStatus = async (
     is_active,
   });
   return response.data;
+};
+
+export const resendResidentInvitation = async (
+  residentId: number
+): Promise<void> => {
+  await api.post(`/users/${residentId}/resend-invitation`);
 };

@@ -12,6 +12,13 @@ class UserCreate(BaseModel):
     community_id: int | None = None
     flat_number: str | None = None
 
+class UserInvite(BaseModel):
+    full_name: str
+    email: EmailStr
+    role: UserRole
+    community_id: int | None = None
+    flat_number: str | None = None
+
 class UserUpdate(BaseModel):
     full_name: str | None = None
     email: EmailStr | None = None
@@ -30,5 +37,6 @@ class UserResponse(BaseModel):
     community_id: int | None = None
     flat_number: str | None = None
     wallet_balance: Decimal | None = None
+    is_verified: bool
 
     model_config = ConfigDict(from_attributes=True)

@@ -15,6 +15,7 @@ import {
   getSuppliers,
   createSupplier,
   updateSupplierStatus,
+  resendInvitation,
   updateUser,
   deleteUser,
   type Supplier,
@@ -55,22 +56,25 @@ function SuppliersPage() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Create form
   const [showForm, setShowForm] = useState(false);
-
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-
   const [submitting, setSubmitting] = useState(false);
 
+  // Edit form
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
   const [editFullName, setEditFullName] = useState("");
   const [editEmail, setEditEmail] = useState("");
   const [editSubmitting, setEditSubmitting] = useState(false);
 
+  // Action states
   const [updatingStatusId, setUpdatingStatusId] = useState<number | null>(null);
   const [deletingSupplierId, setDeletingSupplierId] = useState<number | null>(null);
+  const [resendingInvitationId, setResendingInvitationId] =
+    useState<number | null>(null);
 
+  // Action menu
   const [openActionMenu, setOpenActionMenu] = useState<number | null>(null);
 
   const [actionMenuPosition, setActionMenuPosition] = useState({
@@ -104,6 +108,8 @@ function SuppliersPage() {
     fetchSuppliers();
   }, []);
 
+  // Close action menu when clicking outside, pressing Escape,
+  // scrolling, or resizing the window.
   useEffect(() => {
     if (openActionMenu === null) return;
 
@@ -150,16 +156,15 @@ function SuppliersPage() {
 
     setFullName("");
     setEmail("");
-    setPassword("");
   };
 
-  // Create a Supplier account
+  // Create a Supplier account and send invitation
   const handleCreateSupplier = async (
     event: FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
 
-    if (!fullName.trim() || !email.trim() || !password) {
+    if (!fullName.trim() || !email.trim()) {
       toast.error("Please fill in all required fields.");
       return;
     }
@@ -170,7 +175,6 @@ function SuppliersPage() {
       const newSupplier = await createSupplier({
         full_name: fullName.trim(),
         email: email.trim(),
-        password,
         role: "SUPPLIER",
       });
 
@@ -178,10 +182,9 @@ function SuppliersPage() {
 
       setFullName("");
       setEmail("");
-      setPassword("");
       setShowForm(false);
 
-      toast.success("Supplier account created successfully.");
+      toast.success("Invitation email sent successfully.");
     } catch (error: unknown) {
       console.error("Failed to create supplier:", error);
 
@@ -194,6 +197,28 @@ function SuppliersPage() {
       await fetchSuppliers();
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // Resend invitation to an unverified Supplier
+  const handleResendInvitation = async (supplier: Supplier) => {
+    if (resendingInvitationId !== null) return;
+
+    try {
+      setResendingInvitationId(supplier.id);
+      setOpenActionMenu(null);
+
+      await resendInvitation(supplier.id);
+
+      toast.success(`Invitation email sent to ${supplier.email}.`);
+    } catch (error: unknown) {
+      console.error("Failed to resend Supplier invitation:", error);
+
+      toast.error(
+        getErrorMessage(error, "Unable to resend invitation email.")
+      );
+    } finally {
+      setResendingInvitationId(null);
     }
   };
 
@@ -321,44 +346,45 @@ function SuppliersPage() {
 
   const supplierExists = suppliers.length > 0;
 
+  // Open or close the action menu
   const handleActionMenuToggle = (
-  event: React.MouseEvent<HTMLButtonElement>,
-  supplierId: number
-) => {
-  if (openActionMenu === supplierId) {
-    setOpenActionMenu(null);
-    return;
-  }
+    event: React.MouseEvent<HTMLButtonElement>,
+    supplierId: number
+  ) => {
+    if (openActionMenu === supplierId) {
+      setOpenActionMenu(null);
+      return;
+    }
 
-  const rect = event.currentTarget.getBoundingClientRect();
+    const rect = event.currentTarget.getBoundingClientRect();
 
-  const menuWidth = 210;
-  const menuHeight = 155;
-  const spacing = 8;
+    const menuWidth = 230;
+    const menuHeight = 230;
+    const spacing = 8;
 
-  const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceBelow = window.innerHeight - rect.bottom;
 
-  const openUpwards =
-    spaceBelow < menuHeight + spacing &&
-    rect.top > menuHeight + spacing;
+    const openUpwards =
+      spaceBelow < menuHeight + spacing &&
+      rect.top > menuHeight + spacing;
 
-  const top = openUpwards
-    ? rect.top - menuHeight - spacing
-    : rect.bottom + spacing;
+    const top = openUpwards
+      ? rect.top - menuHeight - spacing
+      : rect.bottom + spacing;
 
-  const left = Math.max(
-    8,
-    Math.min(
-      rect.right - menuWidth,
-      window.innerWidth - menuWidth - 8
-    )
-  );
+    const left = Math.max(
+      8,
+      Math.min(
+        rect.right - menuWidth,
+        window.innerWidth - menuWidth - 8
+      )
+    );
 
-  actionTriggerRef.current = event.currentTarget;
+    actionTriggerRef.current = event.currentTarget;
 
-  setActionMenuPosition({ top, left });
-  setOpenActionMenu(supplierId);
-};
+    setActionMenuPosition({ top, left });
+    setOpenActionMenu(supplierId);
+  };
 
   return (
     <DashboardLayout title="Supplier Management">
@@ -420,19 +446,10 @@ function SuppliersPage() {
               />
             </div>
 
-            <div className="supplier-form-group">
-              <label htmlFor="supplier-password">Password</label>
-              <input
-                id="supplier-password"
-                type="password"
-                name="new-supplier-password"
-                autoComplete="new-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="Enter password"
-                required
-              />
-            </div>
+            <p className="supplier-invitation-note">
+              An invitation email will be sent to this address.
+              The Supplier can create their password using the invitation link.
+            </p>
 
             <div className="supplier-form-actions">
               <button
@@ -449,7 +466,7 @@ function SuppliersPage() {
                 className="submit-supplier-btn"
                 disabled={submitting}
               >
-                {submitting ? "Creating..." : "Create Supplier"}
+                {submitting ? "Sending invitation..." : "Create Supplier"}
               </button>
             </div>
           </form>
@@ -558,6 +575,12 @@ function SuppliersPage() {
                         >
                           {supplier.is_active ? "Active" : "Inactive"}
                         </span>
+
+                        {!supplier.is_verified && (
+                          <span className="supplier-status inactive">
+                            {" "}Pending verification
+                          </span>
+                        )}
                       </td>
 
                       <td>
@@ -573,7 +596,8 @@ function SuppliersPage() {
                             aria-haspopup="menu"
                             disabled={
                               updatingStatusId !== null ||
-                              deletingSupplierId !== null
+                              deletingSupplierId !== null ||
+                              resendingInvitationId !== null
                             }
                           >
                             ⋮
@@ -597,78 +621,93 @@ function SuppliersPage() {
         )}
       </div>
 
+      {/* Action Menu */}
       {openActionMenu !== null &&
-  createPortal(
-    (() => {
-      const supplier = suppliers.find(
-        (item) => item.id === openActionMenu
-      );
+        createPortal(
+          (() => {
+            const supplier = suppliers.find(
+              (item) => item.id === openActionMenu
+            );
 
-      if (!supplier) return null;
+            if (!supplier) return null;
 
-      return (
-        <div
-          ref={actionMenuRef}
-          className="account-action-menu account-action-menu-portal"
-          style={{
-            top: `${actionMenuPosition.top}px`,
-            left: `${actionMenuPosition.left}px`,
-          }}
-          role="menu"
-        >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              handleEditClick(supplier);
-              setOpenActionMenu(null);
-            }}
-          >
-            <span>✎</span>
-            Edit Supplier
-          </button>
+            return (
+              <div
+                ref={actionMenuRef}
+                className="account-action-menu account-action-menu-portal"
+                style={{
+                  top: `${actionMenuPosition.top}px`,
+                  left: `${actionMenuPosition.left}px`,
+                }}
+                role="menu"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    handleEditClick(supplier);
+                    setOpenActionMenu(null);
+                  }}
+                >
+                  <span>✎</span>
+                  Edit Supplier
+                </button>
 
-          <button
-            type="button"
-            role="menuitem"
-            className={
-              supplier.is_active
-                ? "danger-action"
-                : "success-action"
-            }
-            onClick={() => {
-              setOpenActionMenu(null);
-              handleStatusChange(supplier);
-            }}
-          >
-            <span>{supplier.is_active ? "⊘" : "✓"}</span>
-            {supplier.is_active
-              ? "Deactivate Supplier"
-              : "Activate Supplier"}
-          </button>
+                {!supplier.is_verified && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={resendingInvitationId !== null}
+                    onClick={() => handleResendInvitation(supplier)}
+                  >
+                    <span>✉</span>
+                    {resendingInvitationId === supplier.id
+                      ? "Sending invitation..."
+                      : "Resend Invitation"}
+                  </button>
+                )}
 
-          <div className="account-action-menu-divider" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={
+                    supplier.is_active
+                      ? "danger-action"
+                      : "success-action"
+                  }
+                  onClick={() => {
+                    setOpenActionMenu(null);
+                    handleStatusChange(supplier);
+                  }}
+                >
+                  <span>{supplier.is_active ? "⊘" : "✓"}</span>
+                  {supplier.is_active
+                    ? "Deactivate Supplier"
+                    : "Activate Supplier"}
+                </button>
 
-          <button
-            type="button"
-            role="menuitem"
-            className="danger-action"
-            disabled={deletingSupplierId !== null}
-            onClick={() => {
-              setOpenActionMenu(null);
-              handleDeleteSupplier(supplier);
-            }}
-          >
-            <span>⌫</span>
-            {deletingSupplierId === supplier.id
-              ? "Deleting..."
-              : "Delete Supplier"}
-          </button>
-        </div>
-      );
-    })(),
-    document.body
-  )}
+                <div className="account-action-menu-divider" />
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="danger-action"
+                  disabled={deletingSupplierId !== null}
+                  onClick={() => {
+                    setOpenActionMenu(null);
+                    handleDeleteSupplier(supplier);
+                  }}
+                >
+                  <span>⌫</span>
+                  {deletingSupplierId === supplier.id
+                    ? "Deleting..."
+                    : "Delete Supplier"}
+                </button>
+              </div>
+            );
+          })(),
+          document.body
+        )}
     </DashboardLayout>
   );
 }

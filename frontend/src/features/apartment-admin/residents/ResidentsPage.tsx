@@ -1,5 +1,11 @@
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
+
 import axios from "axios";
 import { toast } from "sonner";
 
@@ -9,6 +15,7 @@ import {
   createResident,
   updateResident,
   updateResidentStatus,
+  resendResidentInvitation,
   type Resident,
 } from "./residentService";
 
@@ -20,14 +27,12 @@ type SortOption = "NAME" | "FLAT";
 interface ResidentForm {
   full_name: string;
   email: string;
-  password: string;
   flat_number: string;
 }
 
 const emptyForm: ResidentForm = {
   full_name: "",
   email: "",
-  password: "",
   flat_number: "",
 };
 
@@ -64,6 +69,10 @@ function ResidentsPage() {
   const [residents, setResidents] = useState<Resident[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [resendingInvitationId, setResendingInvitationId] =
+    useState<number | null>(null);
+  const [updatingStatusId, setUpdatingStatusId] =
+    useState<number | null>(null);
 
   // Search, filter and sort states
   const [search, setSearch] = useState("");
@@ -154,7 +163,6 @@ function ResidentsPage() {
     setForm({
       full_name: resident.full_name,
       email: resident.email,
-      password: "",
       flat_number: resident.flat_number || "",
     });
 
@@ -185,11 +193,6 @@ function ResidentsPage() {
       return;
     }
 
-    if (!editingResident && form.password.length < 8) {
-      toast.error("Password must contain at least 8 characters.");
-      return;
-    }
-
     try {
       setSaving(true);
 
@@ -205,12 +208,11 @@ function ResidentsPage() {
         await createResident({
           full_name: form.full_name.trim(),
           email: form.email.trim(),
-          password: form.password,
           role: "RESIDENT",
           flat_number: form.flat_number.trim(),
         });
 
-        toast.success("Resident added successfully.");
+        toast.success("Invitation email sent successfully.");
       }
 
       setShowModal(false);
@@ -232,8 +234,34 @@ function ResidentsPage() {
     }
   };
 
+  // Resend invitation to an unverified resident
+  const handleResendInvitation = async (resident: Resident) => {
+    if (resendingInvitationId !== null) return;
+
+    try {
+      setResendingInvitationId(resident.id);
+
+      await resendResidentInvitation(resident.id);
+
+      toast.success(`Invitation email sent to ${resident.email}.`);
+    } catch (error: unknown) {
+      console.error("Failed to resend resident invitation:", error);
+
+      toast.error(
+        getErrorMessage(
+          error,
+          "Unable to resend invitation email."
+        )
+      );
+    } finally {
+      setResendingInvitationId(null);
+    }
+  };
+
   // Activate or deactivate resident
   const handleStatusChange = async (resident: Resident) => {
+    if (updatingStatusId !== null) return;
+
     const action = resident.is_active ? "deactivate" : "activate";
 
     if (
@@ -245,6 +273,8 @@ function ResidentsPage() {
     }
 
     try {
+      setUpdatingStatusId(resident.id);
+
       await updateResidentStatus(
         resident.id,
         !resident.is_active
@@ -266,6 +296,8 @@ function ResidentsPage() {
           "Unable to update resident status."
         )
       );
+    } finally {
+      setUpdatingStatusId(null);
     }
   };
 
@@ -468,6 +500,12 @@ function ResidentsPage() {
                             ? "Active"
                             : "Inactive"}
                         </span>
+
+                        {!resident.is_verified && (
+                          <span className="resident-status inactive">
+                            {" "}Pending verification
+                          </span>
+                        )}
                       </td>
 
                       <td>
@@ -482,6 +520,21 @@ function ResidentsPage() {
                             Edit
                           </button>
 
+                          {!resident.is_verified && (
+                            <button
+                              type="button"
+                              className="resident-action-btn"
+                              disabled={resendingInvitationId !== null}
+                              onClick={() =>
+                                handleResendInvitation(resident)
+                              }
+                            >
+                              {resendingInvitationId === resident.id
+                                ? "Sending..."
+                                : "Resend Invitation"}
+                            </button>
+                          )}
+
                           <button
                             type="button"
                             className={`resident-action-btn ${
@@ -489,6 +542,7 @@ function ResidentsPage() {
                                 ? "deactivate-btn"
                                 : "activate-btn"
                             }`}
+                            disabled={updatingStatusId !== null}
                             onClick={() =>
                               handleStatusChange(resident)
                             }
@@ -546,7 +600,7 @@ function ResidentsPage() {
                 </button>
               </div>
 
-              <form autoComplete ="off" onSubmit={handleSubmit}>
+              <form autoComplete="off" onSubmit={handleSubmit}>
                 <label htmlFor="resident-full-name">
                   Full Name *
                 </label>
@@ -585,27 +639,11 @@ function ResidentsPage() {
                 />
 
                 {!editingResident && (
-                  <>
-                    <label htmlFor="resident-password">
-                      Password *
-                    </label>
-
-                    <input
-                      id="resident-password"
-                      type="password"
-                      autoComplete="new-password"
-                      value={form.password}
-                      onChange={(event) =>
-                        setForm({
-                          ...form,
-                          password: event.target.value,
-                        })
-                      }
-                      placeholder="Minimum 8 characters"
-                      minLength={8}
-                      required
-                    />
-                  </>
+                  <p className="resident-invitation-note">
+                    An invitation email will be sent to this address.
+                    The resident can create their password using the
+                    invitation link.
+                  </p>
                 )}
 
                 <label htmlFor="resident-flat-number">
@@ -645,7 +683,7 @@ function ResidentsPage() {
                       ? "Saving..."
                       : editingResident
                         ? "Save Changes"
-                        : "Create Resident"}
+                        : "Send Invitation"}
                   </button>
                 </div>
               </form>

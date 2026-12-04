@@ -1,15 +1,21 @@
 
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useAuth } from "../features/auth/AuthContext";
+
 import LoginPage from "../features/auth/LoginPage";
+import SetPasswordPage from "../features/auth/SetPasswordPage";
 import ProtectedRoute from "../features/auth/ProtectedRoute";
+
 import SuperAdminDashboard from "../features/dashboard/SuperAdminDashboard";
 import CommunitiesPage from "../features/communities/CommunitiesPage";
+
 import ApartmentAdminsPage from "../features/users/ApartmentAdminsPage";
 import SuppliersPage from "../features/users/SuppliersPage";
+
 import ProductsPage from "../features/supplier/products/ProductsPage";
 import SupplierDashboard from "../features/supplier/dashboard/SupplierDashboard";
 import OrdersPage from "../features/supplier/orders/OrdersPage";
+
 import ResidentLayout from "../features/resident/layout/ResidentLayout";
 import ShopPage from "../features/resident/shop/ShopPage";
 import CartPage from "../features/resident/cart/CartPage";
@@ -17,14 +23,13 @@ import ResidentOrdersPage from "../features/resident/orders/OrdersPage";
 import OrderDetailsPage from "../features/resident/orders/OrderDetailsPage";
 import WalletPage from "../features/resident/wallet/WalletPage";
 import ProfilePage from "../features/resident/profile/ProfilePage";
+
 import ApartmentDashboard from
   "../features/apartment-admin/dashboard/ApartmentDashboard";
-import ResidentsPage from "../features/apartment-admin/residents/ResidentsPage";
-
+import ResidentsPage from
+  "../features/apartment-admin/residents/ResidentsPage";
 
 import type { User } from "../features/auth/authService";
-
-
 
 function getDashboardPath(role: User["role"]): string {
   const paths: Record<User["role"], string> = {
@@ -32,7 +37,7 @@ function getDashboardPath(role: User["role"]): string {
     APARTMENT_ADMIN: "/apartment-admin/dashboard",
     SUPPLIER: "/supplier/dashboard",
     RESIDENT: "/resident/shop",
-   };
+  };
 
   return paths[role];
 }
@@ -66,45 +71,54 @@ function AppRouter() {
   return (
     <BrowserRouter>
       <Routes>
+        {/* Public Routes */}
         <Route path="/" element={<HomeRedirect />} />
         <Route path="/login" element={<LoginRoute />} />
 
+        {/* Invitation route: must remain public */}
         <Route
-            path="/super-admin/dashboard"
-            element={
-                <ProtectedRoute allowedRoles={["SUPER_ADMIN"]}>
-                <SuperAdminDashboard />
-                </ProtectedRoute>
-            }
-            />
+          path="/set-password"
+          element={<SetPasswordPage />}
+        />
+
+        {/* Super Admin Routes */}
+        <Route
+          path="/super-admin/dashboard"
+          element={
+            <ProtectedRoute allowedRoles={["SUPER_ADMIN"]}>
+              <SuperAdminDashboard />
+            </ProtectedRoute>
+          }
+        />
 
         <Route
-            path="/super-admin/communities"
-            element={
-                <ProtectedRoute allowedRoles={["SUPER_ADMIN"]}>
-                <CommunitiesPage />
-                </ProtectedRoute>
-            }
-            />
+          path="/super-admin/communities"
+          element={
+            <ProtectedRoute allowedRoles={["SUPER_ADMIN"]}>
+              <CommunitiesPage />
+            </ProtectedRoute>
+          }
+        />
 
         <Route
-            path="/super-admin/admins"
-            element={
-                <ProtectedRoute allowedRoles={["SUPER_ADMIN"]}>
-                <ApartmentAdminsPage />
-                </ProtectedRoute>
-            }
-            />
+          path="/super-admin/admins"
+          element={
+            <ProtectedRoute allowedRoles={["SUPER_ADMIN"]}>
+              <ApartmentAdminsPage />
+            </ProtectedRoute>
+          }
+        />
 
         <Route
-            path="/super-admin/suppliers"
-            element={
-                <ProtectedRoute allowedRoles={["SUPER_ADMIN"]}>
-                <SuppliersPage />
-                </ProtectedRoute>
-            }
-            />
+          path="/super-admin/suppliers"
+          element={
+            <ProtectedRoute allowedRoles={["SUPER_ADMIN"]}>
+              <SuppliersPage />
+            </ProtectedRoute>
+          }
+        />
 
+        {/* Apartment Admin Routes */}
         <Route
           path="/apartment-admin/dashboard"
           element={
@@ -123,6 +137,7 @@ function AppRouter() {
           }
         />
 
+        {/* Supplier Routes */}
         <Route
           path="/supplier/dashboard"
           element={
@@ -150,24 +165,25 @@ function AppRouter() {
           }
         />
 
+        {/* Resident Routes */}
         <Route
-        path="/resident"
-        element={
-          <ProtectedRoute allowedRoles={["RESIDENT"]}>
-            <ResidentLayout />
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<Navigate to="shop" replace />} />
-        <Route path="shop" element={<ShopPage />} />
-        <Route path="cart" element={<CartPage />} />
-        <Route path="orders" element={<ResidentOrdersPage />} />
-        <Route path="orders/:orderId" element={<OrderDetailsPage />} />
-        <Route path="wallet" element={<WalletPage />} />
-        <Route path="profile" element={<ProfilePage />} />
-        
-      </Route>
+          path="/resident"
+          element={
+            <ProtectedRoute allowedRoles={["RESIDENT"]}>
+              <ResidentLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<Navigate to="shop" replace />} />
+          <Route path="shop" element={<ShopPage />} />
+          <Route path="cart" element={<CartPage />} />
+          <Route path="orders" element={<ResidentOrdersPage />} />
+          <Route path="orders/:orderId" element={<OrderDetailsPage />} />
+          <Route path="wallet" element={<WalletPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+        </Route>
 
+        {/* Unknown routes */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

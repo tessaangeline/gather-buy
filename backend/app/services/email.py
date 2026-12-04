@@ -1,22 +1,10 @@
-
 import resend
-
 from app.core.config import settings
 
-
-# Configure Resend with our API key
 resend.api_key = settings.RESEND_API_KEY
 
 
-async def send_email(
-    to_email: str,
-    subject: str,
-    html_content: str
-):
-    """
-    Sends an email using Resend.
-    """
-
+async def send_email(to_email: str, subject: str, html_content: str):
     params = {
         "from": "GatherBuy <onboarding@resend.dev>",
         "to": [to_email],
@@ -24,6 +12,11 @@ async def send_email(
         "html": html_content,
     }
 
-    response = await resend.Emails.send_async(params)
+    try:
+        response = await resend.Emails.send_async(params)
+        print("Resend response:", response)
+        return response
 
-    return response
+    except Exception as error:
+        print("RESEND EMAIL ERROR:", repr(error))
+        raise

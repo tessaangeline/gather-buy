@@ -67,3 +67,9 @@ class User(Base):
         Numeric(10, 2),     #10 digits in total, 2 digits after the decimal point
         nullable=True
     )
+
+    is_verified: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        nullable=False
+    )
